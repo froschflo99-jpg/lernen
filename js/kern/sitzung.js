@@ -33,5 +33,15 @@
     };
   }
 
-  PFA.sitzung = { stelleZusammen };
+  // „Nochmal“ (Note 1): Karte kommt am Ende DERSELBEN Runde noch einmal (wie bei Anki).
+  // Der FSRS-Algorithmus bleibt unverändert – das ist nur die Reihenfolge in der Runde.
+  // Höchstens MAX_NOCHMAL Wiederholungen pro Karte und Runde, damit keine Endlosschleife entsteht.
+  const MAX_NOCHMAL = 3;
+  function haengeNochmalAn(karten, id) {
+    const schon = karten.filter((k) => k.id === id).length - 1;
+    if (schon >= MAX_NOCHMAL) return karten;
+    return [...karten, { id, grund: { art: 'nochmal', text: T().grund.nochmal } }];
+  }
+
+  PFA.sitzung = { stelleZusammen, haengeNochmalAn, MAX_NOCHMAL };
 })(globalThis.PFA = globalThis.PFA || {});

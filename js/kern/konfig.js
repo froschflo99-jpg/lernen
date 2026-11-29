@@ -2,7 +2,7 @@
 // ohne dass gespeicherte Lernstände verloren gehen (sie werden bei jeder Anzeige neu berechnet).
 (function (PFA) {
   PFA.KONFIG = {
-    appVersion: '0.1.2-geruest',
+    appVersion: '0.1.3-geruest',
     speicherSchema: 1, // Version des IndexedDB-Aufbaus (Migrationen in js/speicher.js)
     sicherungsFormat: 1,
     paketFormate: [2, 3], // unterstützte formatVersion des Inhaltspakets

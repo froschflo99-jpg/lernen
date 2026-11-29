@@ -50,6 +50,7 @@
   }
   function meldeGespeichert(ok) {
     const el = $('#gespeichert'); if (!el) return;
+    if (ok && document.body.dataset.seite === 'lernen') { el.className = ''; return; }
     el.textContent = ok ? T.gespeichert : T.nichtGespeichert;
     el.className = ok ? 'sichtbar' : 'sichtbar fehler';
     clearTimeout(meldeGespeichert.t);
@@ -110,7 +111,7 @@
     const sicherungKarte = A.bereiteSicherung && !A.sicherungErledigt
       ? `<div class="karte hinweis"><p>💾 ${T.sicherungTipp}</p><div class="reihe"><button data-aktion="sicherung-speichern">Sicherung speichern</button><button class="leise" data-aktion="sicherung-spaeter">Später</button></div></div>` : '';
     return `${banner()}<div class="start-raster"><div>
-      <section class="start-oben"><div class="baer-platz">${PFA.baer.svg(stufe, { groesse: 132 })}</div><div><h1>${h(gruss)}</h1></div></section>
+      <section class="start-oben"><div class="baer-platz" data-aktion="baer">${PFA.baer.svg(stufe, { groesse: 132, schlafenErlaubt: true, interaktiv: true })}</div><div><h1>${h(gruss)}</h1></div></section>
       <section class="karte">${inhalt}</section>
       ${sicherungKarte}
       <section><h2>Das hast du geschafft</h2><div class="zahlen">
@@ -211,7 +212,19 @@
     zeige();
   }
 
+  // Ruhige Anzeige „automatisch gespeichert“: steht dauerhaft im Kopf der Runde, das Häkchen pulsiert nur kurz
+  // nach einer bestätigten Speicherung (kein Aufpoppen). Fehler zeigt weiterhin das auffällige Hinweisfeld.
+  function speicherChip() {
+    const zuletzt = A.letzteSpeicherung, frisch = zuletzt && Date.now() - zuletzt < 1500;
+    return `<span class="speicher-chip${frisch ? ' frisch' : ''}" role="status" title="${zuletzt ? 'Zuletzt gespeichert um ' + zuletzt.toLocaleTimeString('de-AT') : ''}"><span class="haken" aria-hidden="true">✓</span> ${h(zuletzt ? T.chipGespeichert : T.chipAutomatisch)}</span>`;
+  }
+  function setzeRundeFort() {
+    const L = A.laufend;
+    A.sitzung = { karten: L.karten, i: L.i, gezeigt: false, gewaehlt: null, erledigt: L.erledigt, herkunft: L.herkunft, opt: { ...L.opt, nurIds: L.opt?.nurIds ? new Set(L.opt.nurIds) : null } };
+  }
   function lernAnsicht() {
+    // Neu geladen mitten in einer Runde (z. B. App aus dem Hintergrund geholt): gespeicherte Runde direkt fortsetzen
+    if (!A.sitzung && A.laufend && A.laufend.i < A.laufend.karten.length) setzeRundeFort();
     const S = A.sitzung;
     if (!S) return '<p>Keine Sitzung. <a href="#/start">Zur Startseite</a></p>';
     if (S.i >= S.karten.length) return sitzungsEnde();
@@ -230,7 +243,7 @@
       }
     } else if (!S.gezeigt) unten = `<button class="haupt" data-aktion="zeigen">Antwort zeigen</button>`;
     else unten = `<div class="antwort">${h(hinten ?? '')}</div>${quellenKnopf(d)}${noten([1, 2, 3, 4])}`;
-    return `<div class="lernen"><div class="lernen-kopf"><span class="klein">${S.i + 1} von ${S.karten.length}</span><button class="leise" data-aktion="pause">Pause</button></div>
+    return `<div class="lernen"><div class="lernen-kopf"><span class="klein">${S.i + 1} von ${S.karten.length}</span>${speicherChip()}<button class="leise" data-aktion="pause">Pause</button></div>
       <p class="grund">${h(grund.text)}</p>${banner()}
       <div class="lernkarte"><p class="frage gross">${h(vorne)}</p>${unten}</div></div>`;
   }
@@ -248,6 +261,7 @@
     const stufeVorher = PFA.fortschritt.stufe(alt, true);
     const r = await PFA.fsrs.bewerte(alt.fsrs, note, jetzt, thema?.pruefDatum);
     const neu = PFA.lernstand.wendeAn(alt, r.karte, note, jetzt);
+    if (note === 1) S.karten = PFA.sitzung.haengeNochmalAn(S.karten, id);
     const naechste = S.i + 1;
     const laufend = naechste < S.karten.length ? { karten: S.karten, i: naechste, erledigt: S.erledigt + 1, herkunft: S.herkunft, opt: { ...S.opt, nurIds: S.opt?.nurIds ? [...S.opt.nurIds] : null } } : null;
     await gesichert(() => A.db.gemeinsam(['karten', 'revlog', 'lerntage', 'meta'], (o) => {
@@ -275,9 +289,9 @@
     const feiern = einst('feiern', 'an');
     const m = S.neueMeilensteine?.[0];
     const zeigeFeier = m && feiern !== 'aus';
-    return `<div class="ende ${zeigeFeier && feiern === 'an' ? 'feiern' : ''}">${PFA.baer.svg(PFA.meilensteine.baerStufe(A.erreicht), { groesse: 150 })}
+    return `<div class="ende ${zeigeFeier && feiern === 'an' ? 'feiern' : ''}"><span class="baer-platz" data-aktion="baer">${PFA.baer.svg(PFA.meilensteine.baerStufe(A.erreicht), { groesse: 150, interaktiv: true })}</span>
       <h1>${h(T.sitzungsende(S.erledigt))}</h1>${zeigeFeier ? `<p class="feier">${h(T.meilenstein(m.titel))}</p>` : ''}
-      <div class="reihe"><button data-aktion="nachschlag">Noch ${K.sitzung.nachschlag} Karten</button><a class="knopf haupt-klein" href="#/start">Zur Startseite</a></div></div>`;
+      <p class="klein speicher-ende">✓ ${h(T.endeGespeichert)}</p><div class="reihe"><button data-aktion="nachschlag">Noch ${K.sitzung.nachschlag} Karten</button><a class="knopf haupt-klein" href="#/start">Zur Startseite</a></div></div>`;
   }
 
   // ------------------------------------------------------------ Fall üben (geplant – E4/E5)
@@ -307,7 +321,7 @@
         <p>Feiern bei Meilensteinen</p>${opt('feiern', [['an', 'an'], ['leise', 'leise'], ['aus', 'aus']], 'an')}
         <p>Neue Karten pro Runde</p>${opt('neuProSitzung', [[5, '5'], [8, '8'], [12, '12']], K.sitzung.neu)}
         <p>Wiederholungen pro Runde (höchstens)</p>${opt('wiederholungenProSitzung', [[10, '10'], [20, '20'], [30, '30']], K.sitzung.wiederholungen)}</section>
-      ${offen.length ? `<section class="karte"><h2>🟡 Offene Punkte</h2><ul>${offen.map((p) => `<li><b>${h(p.id)}</b>: ${h(p.frage)}</li>`).join('')}</ul></section>` : ''}
+      ${offen.length ? `<section class="karte"><h2>🟡 Offene Punkte</h2><ul>${offen.map((p) => `<li><b>${h(p.id)}</b>: ${h(p.frage_kurz ?? p.frage)}</li>`).join('')}</ul></section>` : ''}
       <section class="karte"><h2>Über die App</h2><p class="klein">App ${K.appVersion} · Modus: ${A.modus === 'probe' ? 'Probemodus (Platzhalter, getrennt vom echten Lernstand)' : 'echt'} · Inhaltspaket vom ${h(A.paket.erstellt ?? '?')} · ${A.ix.nachId.size} Datensätze · FSRS: ts-fsrs 6.0.1 (FSRS-7)</p>
         ${A.modus === 'probe' ? '<button class="leise" data-aktion="probe-zuruecksetzen">Probemodus zurücksetzen</button>' : ''}</section>`;
   }
@@ -398,6 +412,7 @@
     const el = e.target.closest('[data-aktion]');
     if (!el) return;
     const ak = el.dataset.aktion;
+    if (ak === 'baer') return PFA.baer.reagiere(el);
     if (ak === 'weiterlernen') return starteSitzung({ herkunft: 'weiterlernen' });
     if (ak === 'thema-lernen') return starteSitzung({ herkunft: 'thema', nurThema: el.dataset.thema });
     if (ak === 'abschnitt-lernen') return starteSitzung({ herkunft: 'abschnitt', nurIds: new Set(A.ix.abschnitte.get(el.dataset.abschnitt)?.inhalte ?? []), grenzen: { neu: 50, wiederholungen: 50 } });
@@ -410,11 +425,7 @@
       return zeige();
     }
     if (ak === 'weiter') { if (!A.sitzung.gespeichert) await speichereBewertung(1); naechsteKarte(); if (A.sitzung.i >= A.sitzung.karten.length) await beende(); return; }
-    if (ak === 'fortsetzen' && A.laufend) {
-      const L = A.laufend;
-      A.sitzung = { karten: L.karten, i: L.i, gezeigt: false, gewaehlt: null, erledigt: L.erledigt, herkunft: L.herkunft, opt: { ...L.opt, nurIds: L.opt?.nurIds ? new Set(L.opt.nurIds) : null } };
-      location.hash = '#/lernen'; return zeige();
-    }
+    if (ak === 'fortsetzen' && A.laufend) { setzeRundeFort(); location.hash = '#/lernen'; return zeige(); }
     if (ak === 'note') { el.disabled = true; return PFA.app.bewerteUndPruefe(+el.dataset.note); }
     if (ak === 'pause') { A.sitzung.karten = A.sitzung.karten.slice(0, A.sitzung.i); await merkeSitzung(); return beende(); }
     if (ak === 'nachschlag') return starteSitzung({ ...A.sitzung.opt, grenzen: { neu: K.sitzung.nachschlag, wiederholungen: K.sitzung.nachschlag } });
@@ -444,9 +455,26 @@
     A.sitzung.i = A.sitzung.karten.length;
     zeige();
   }
+  // Der Bär richtet sich nach Uhrzeit und Monat. Läuft die App lange (oder wird sie nach Stunden wieder
+  // hervorgeholt), wird er jede Minute bzw. beim Zurückkehren neu gezeichnet – aber nur, wenn sich die
+  // Tageszeit oder der Monat wirklich geändert hat. Eine laufende Reaktion (Antippen) wird nicht unterbrochen.
+  let baerSchluessel = '';
+  function aktualisiereBaer() {
+    const jetzt = new Date(), k = PFA.baer.tageszeit(jetzt) + jetzt.getMonth();
+    if (k === baerSchluessel) return;
+    baerSchluessel = k;
+    for (const platz of document.querySelectorAll('.baer-platz')) {
+      const svg = platz.querySelector('svg.baer'); if (!svg || svg.dataset.reagiert) continue;
+      const ende = !!platz.closest('.ende');
+      platz.innerHTML = PFA.baer.svg(PFA.meilensteine.baerStufe(A.erreicht), { groesse: ende ? 150 : 132, schlafenErlaubt: !ende, interaktiv: true, jetzt });
+    }
+  }
   async function init() {
     document.addEventListener('click', (e) => { klick(e).catch(fehlerAnzeigen); });
     window.addEventListener('hashchange', zeige);
+    baerSchluessel = PFA.baer.tageszeit(new Date()) + new Date().getMonth();
+    setInterval(aktualisiereBaer, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) aktualisiereBaer(); });
     try { await lade(); zeige(); } catch (e) { fehlerAnzeigen(e); }
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   }

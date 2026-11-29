@@ -1,4 +1,4 @@
-PFA Lern-App – App-Hülle (Grundgerüst, Version 0.1.1, 28.11.2026)
+PFA Lern-App – App-Hülle (Grundgerüst, Version 0.1.3, 29.11.2026)
 =====================================================================
 Dieser Ordner wird später öffentlich gehostet. Er enthält KEINE Lerninhalte,
 keine Quellen und keinen Lernstand. Lerninhalte kommen nur über den Import

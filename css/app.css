@@ -120,12 +120,57 @@ body[data-seite="lernen"] main { margin-left: auto; }
 @media (min-width: 900px) { .blatt { left: auto; top: 0; width: 520px; max-height: none; border-radius: 22px 0 0 22px; } }
 .toast { position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%); background: var(--text); color: var(--hg); padding: .7rem 1.1rem; border-radius: 999px; z-index: 20; font-size: .95rem; }
 
-/* Bär: kleine Freude-Animation nur bei Meilensteinen; „Bewegung reduzieren“ wird beachtet */
+/* Bär: ruhige Dauer-Animationen, Tageszeit-Deko, Reaktion beim Antippen, Freude bei Meilensteinen.
+   Alles transform/opacity (schonend für den Akku). „Bewegung reduzieren“ schaltet alles ab. */
+.baer .baer-augen, .baer .baer-augen-zu, .baer .baer-ohr, .baer .baer-arm, .baer .baer-atmen, .baer .baer-herz,
+.baer .baer-zzz text, .baer .baer-dampf path, .baer .baer-muetze { transform-box: fill-box; }
+.baer-interaktiv { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.baer-wach .baer-augen { transform-origin: center; animation: blinzeln 5.5s infinite; }
+.baer-wach .baer-atmen { transform-origin: 50% 100%; animation: atmen 4.5s ease-in-out infinite; }
+.baer-wach .baer-ohr-l { transform-origin: 70% 90%; animation: ohr 11s ease-in-out infinite; }
+.baer-wach .baer-ohr-r { transform-origin: 30% 90%; animation: ohr 11s ease-in-out 5.5s infinite; }
+.baer .baer-arm { transform-origin: 25% 15%; }
+.baer .baer-herz { opacity: 0; transform-origin: center; }
+.baer-morgen .baer-dampf path { animation: dampf 2.8s ease-in-out infinite; }
+.baer-morgen .baer-dampf path:nth-child(2) { animation-delay: 1.4s; }
+/* schlafend */
+.baer-schlaeft .baer-atmen { transform-origin: 50% 100%; animation: atmen-schlaf 5.5s ease-in-out infinite; }
+.baer-schlaeft .baer-augen-auf { opacity: 0; }
+.baer-schlaeft .baer-zzz text { opacity: 0; animation: zzz 4.5s ease-in-out infinite; }
+.baer-schlaeft .baer-zzz .z2 { animation-delay: 1.5s; } .baer-schlaeft .baer-zzz .z3 { animation-delay: 3s; }
+.baer-schlaeft .baer-mond { animation: leuchten 6s ease-in-out infinite; }
+/* Reaktionen beim Antippen */
+.baer.reagiert-huepfen { animation: huepfen 1.2s ease-in-out 1; }
+.baer.reagiert-winken .baer-arm { animation: winken .45s ease-in-out 3; }
+.baer.reagiert-herz .baer-herz { animation: herz 1.4s ease-out 1; }
+.baer.reagiert-blinzeln .baer-augen-auf { opacity: 1; animation: blinzeln 1.3s 2; }
+.baer.reagiert-blinzeln .baer-augen-zu, .baer.reagiert-blinzeln .baer-zzz { opacity: 0; transition: opacity .2s; }
+/* Meilenstein-Feier (wie bisher) */
 .feiern .baer { animation: huepfen 1.4s ease-in-out 1; }
-.feiern .baer-arm { transform-origin: 72px 80px; animation: winken .5s ease-in-out 3; }
+.feiern .baer-arm { animation: winken .5s ease-in-out 3; }
 @keyframes huepfen { 0%,100% { transform: translateY(0); } 30% { transform: translateY(-14px); } 55% { transform: translateY(0); } 75% { transform: translateY(-6px); } }
-@keyframes winken { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-14deg); } }
-@media (prefers-reduced-motion: reduce) { .feiern .baer, .feiern .baer-arm { animation: none; } }
+@keyframes winken { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-16deg); } }
+@keyframes blinzeln { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes atmen { 0%,100% { transform: scale(1); } 50% { transform: scale(1.015, 1.025); } }
+@keyframes atmen-schlaf { 0%,100% { transform: scale(1); } 50% { transform: scale(1.025, 1.04); } }
+@keyframes ohr { 0%, 90%, 100% { transform: rotate(0); } 93% { transform: rotate(-9deg); } 96% { transform: rotate(5deg); } }
+@keyframes zzz { 0% { opacity: 0; transform: translate(0, 4px) scale(.7); } 25% { opacity: .9; } 80% { opacity: .6; } 100% { opacity: 0; transform: translate(4px, -8px) scale(1.1); } }
+@keyframes dampf { 0% { opacity: 0; transform: translateY(3px); } 40% { opacity: .9; } 100% { opacity: 0; transform: translateY(-5px); } }
+@keyframes leuchten { 0%,100% { opacity: .75; } 50% { opacity: 1; } }
+@keyframes herz { 0% { opacity: 0; transform: translateY(10px) scale(.4); } 30% { opacity: 1; transform: translateY(0) scale(1.15); } 100% { opacity: 0; transform: translateY(-14px) scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .baer, .baer *, .feiern .baer, .feiern .baer-arm { animation: none !important; }
+  .baer-schlaeft .baer-zzz text { opacity: .8; }
+}
+
+/* Lernrunde: ruhiger Speicher-Chip im Kopf (kein Aufpoppen); Häkchen pulsiert nur kurz nach dem Speichern */
+.speicher-chip { font-size: .8rem; color: var(--text2); display: inline-flex; align-items: center; gap: .3rem; opacity: .75; white-space: nowrap; }
+.speicher-chip .haken { color: var(--tuerkis); font-weight: 700; display: inline-block; }
+.speicher-chip.frisch { opacity: 1; }
+.speicher-chip.frisch .haken { animation: haken-puls .9s ease-out 1; }
+@keyframes haken-puls { 0% { transform: scale(1); } 35% { transform: scale(1.6); } 100% { transform: scale(1); } }
+.speicher-ende { color: var(--text2); margin: .2rem 0 1rem; }
+@media (prefers-reduced-motion: reduce) { .speicher-chip.frisch .haken { animation: none; } }
 
 /* Anzeige „Fortschritt gespeichert“ (erscheint erst nach Bestätigung durch den Browser) */
 #gespeichert { position: fixed; right: 16px; bottom: 84px; z-index: 15; background: var(--n4-bg); color: var(--n4-tx); border: 1px solid var(--n4-r); border-radius: 999px; padding: .35rem .9rem; font-size: .85rem; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: calc(100vw - 32px); }

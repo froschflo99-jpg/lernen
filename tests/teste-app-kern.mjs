@@ -11,7 +11,7 @@ const ctx = { console, Date, Math, JSON, Promise, setTimeout, Map, Set, Error, A
 ctx.globalThis = ctx;
 vm.createContext(ctx);
 for (const f of ['vendor/ts-fsrs-6.0.1.umd.js', 'js/texte.js', 'js/kern/konfig.js', 'js/kern/fsrs-adapter.js', 'js/kern/paket.js',
-  'js/kern/fortschritt.js', 'js/kern/lernstand.js', 'js/kern/meilensteine.js', 'js/kern/sitzung.js', 'platzhalter/platzhalter-inhalt.js'])
+  'js/kern/fortschritt.js', 'js/kern/lernstand.js', 'js/kern/meilensteine.js', 'js/kern/sitzung.js', 'js/baer.js', 'platzhalter/platzhalter-inhalt.js'])
   vm.runInContext(readFileSync(join(APP, f), 'utf8'), ctx, { filename: f });
 const P = ctx.PFA;
 
@@ -126,6 +126,30 @@ p(dm.geplant === 40, 'Geplante Anzahl wird übernommen (für „x von ca. y“)'
   p(treffer.length === 0, 'Keine Druck- oder Schuldwörter in den Texten', treffer.join(', '));
   p(T.bewertung.map((b) => b.titel).join('|') === 'Nochmal|Mit Mühe|Gewusst|Sofort gewusst', 'Vier Bewertungen (E1, Beschriftung 27.11.): Nochmal · Mit Mühe · Gewusst · Sofort gewusst');
   p(T.bewertung.map((b) => b.note).join('') === '1234', 'Knöpfe entsprechen den FSRS-Noten 1–4 (Again, Hard, Good, Easy)');
+}
+
+// ---------- Bär: Tageszeit, Schlafen, nie traurig (0.1.3)
+{
+  const B = P.baer, um = (h, m = 0, monat = 10) => new Date(2026, monat, 29, h, m);
+  p(B.tageszeit(um(5, 59)) === 'nacht' && B.tageszeit(um(6)) === 'morgen' && B.tageszeit(um(10)) === 'tag' && B.tageszeit(um(19)) === 'abend' && B.tageszeit(um(22)) === 'nacht', 'Tageszeiten: Nacht 22–6, Morgen 6–10, Tag, Abend 19–22');
+  p(B.svg(3, { jetzt: um(23), schlafenErlaubt: true }).includes('baer-schlaeft'), 'Bär schläft nachts auf der Startseite');
+  p(!B.svg(3, { jetzt: um(23) }).includes('baer-schlaeft'), 'Bär schläft nur, wo es erlaubt ist (z. B. nicht bei der Meilenstein-Feier)');
+  p(!B.svg(3, { jetzt: um(14), schlafenErlaubt: true }).includes('baer-schlaeft'), 'Tagsüber ist der Bär wach');
+  p(B.svg(1, { jetzt: um(8) }).includes('baer-tasse') && B.svg(1, { jetzt: um(20) }).includes('baer-brille'), 'Morgen: Tasse · Abend: Lesebrille');
+  p(B.svg(1, { jetzt: um(14, 0, 11) }).includes('C8463C') && !B.svg(1, { jetzt: um(14, 0, 10) }).includes('C8463C'), 'Weihnachtsmütze nur im Dezember');
+  const alle = [1, 2, 3, 4, 5].flatMap((st) => [3, 8, 14, 20, 23].map((h) => B.svg(st, { jetzt: um(h), schlafenErlaubt: true }))).join('');
+  const muender = [...alle.matchAll(/<path d="M4[2-6] (?:59|60|61|63) q(\d+) (-?\d+)/g)];
+  p(muender.length >= 15 && muender.every((m) => Number(m[2]) > 0), 'Kein trauriger Mund: alle Mundbögen zeigen nach oben (lächelnd)', `${muender.length} Münder, Bögen: ${[...new Set(muender.map((m) => m[2]))]}`);
+}
+
+// ---------- „Nochmal“ in derselben Runde (0.1.3)
+{
+  const S = P.sitzung, k0 = [{ id: 'a' }, { id: 'b' }];
+  const k1 = S.haengeNochmalAn(k0, 'a');
+  p(k1.length === 3 && k1[2].id === 'a' && k1[2].grund.art === 'nochmal' && k0.length === 2, '„Nochmal“: Karte kommt am Ende derselben Runde wieder (Original-Liste unverändert)');
+  let k = k0; for (let i = 0; i < 10; i++) k = S.haengeNochmalAn(k, 'a');
+  p(k.filter((x) => x.id === 'a').length === 1 + S.MAX_NOCHMAL, `Höchstens ${S.MAX_NOCHMAL} Wiederholungen pro Karte und Runde (keine Endlosschleife)`);
+  p(!P.TEXTE.grund.nochmal.toLowerCase().match(new RegExp(P.VERBOTENE_WOERTER.join('|'))), 'Grund-Text „Nochmal“ ohne Druck-Wörter');
 }
 
 console.log(`\n${ok} bestanden, ${schlecht} fehlgeschlagen`);

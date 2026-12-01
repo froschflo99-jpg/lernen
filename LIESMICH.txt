@@ -1,5 +1,5 @@
-PFA Lern-App – App-Hülle (Grundgerüst, Version 0.1.3, 29.11.2026)
-=====================================================================
+PFA Lern-App – App-Hülle (Version 0.1.4, 01.12.2026)
+====================================================
 Dieser Ordner wird später öffentlich gehostet. Er enthält KEINE Lerninhalte,
 keine Quellen und keinen Lernstand. Lerninhalte kommen nur über den Import
 der Datei inhalte/ausgabe/inhaltspaket.json (privat, über Google Drive).
@@ -20,6 +20,16 @@ Position in der laufenden Runde werden SOFORT in IndexedDB geschrieben (eine Tra
 Grenze: Eine RICHTIG gewählte Auswahlantwort wird erst mit dem Tipp auf „Mit Mühe/Gewusst/Sofort gewusst“
 gespeichert. Die Sicherungsdatei (Mehr → Sicherung speichern) bleibt zusätzlich nötig: Sie schützt bei Verlust
 des Tablets oder gelöschten Browserdaten.
+
+Antworten selbst bearbeiten (seit 0.1.4)
+----------------------------------------
+Bei Karten, Begriffen und Lernabschnitten: „✏️ Bearbeiten“ (nach „Antwort zeigen“ und in der Themen-Ansicht).
+Die eigene Fassung wird sofort im Speicherbereich „bearbeitungen“ (IndexedDB, Schema 2) gespeichert und liegt
+ÜBER dem Inhaltspaket – das Paket wird nie verändert. Vermerk „✍️ persönlich überarbeitet“ + ursprüngliche
+Antwort unter „Quelle“. „↩︎ Original wiederherstellen“ (mit Rückfrage) entfernt die eigene Fassung wieder.
+Der Lernfortschritt hängt an der ID und bleibt in beiden Fällen gleich. In der Sicherungsdatei enthalten.
+Nicht bearbeitbar: Auswahlfragen und Praxisabläufe. Liefert ein neues Paket eine geänderte Originalantwort,
+bleibt die eigene Fassung; unter „Quelle“ steht dann ein Hinweis.
 
 Probemodus und echter Lernstand
 -------------------------------

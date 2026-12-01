@@ -178,3 +178,10 @@ body[data-seite="lernen"] main { margin-left: auto; }
 #gespeichert.fehler { background: var(--honig-hell); color: var(--text); border-color: var(--honig); }
 @media (min-width: 900px) and (orientation: landscape) { #gespeichert { bottom: 16px; } }
 body[data-seite="lernen"] #gespeichert { bottom: 16px; }
+
+/* Bearbeiten (seit 0.1.4) */
+.bearb-reihe { display: inline-flex; flex-wrap: wrap; gap: .4rem; }
+.bearb-knopf { font-size: .95rem; padding: .55rem .9rem; min-height: 44px; }
+.chip-eigen { background: #FFF4E0; border-color: #E8C48A; }
+#bearb-text { width: 100%; box-sizing: border-box; font: inherit; font-size: 1.1rem; line-height: 1.45; padding: .8rem; border-radius: 12px; border: 1px solid var(--linie); background: var(--flaeche); color: inherit; margin: .3rem 0 .6rem; resize: vertical; }
+.antwort .chip-eigen { display: inline-block; margin-bottom: .4rem; }

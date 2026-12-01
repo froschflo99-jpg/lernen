@@ -34,6 +34,7 @@
     A.lerntage = (await A.db.schluessel('lerntage')).length;
     A.faelle = (await A.db.schluessel('faelle')).length;
     A.korrigiert = new Set((await A.db.get('meta', 'korrigiert'))?.wert ?? []);
+    A.bearb = new Map((await A.db.alle('bearbeitungen')).map((b) => [b.id, b]));
     const ls = (await A.db.get('meta', 'laufendeSitzung'))?.wert;
     A.laufend = ls ? { ...ls, karten: ls.karten.filter((k) => A.ix.nachId.has(k.id)) } : null;
   }
@@ -155,17 +156,23 @@
       ${ohne.length ? `<h2>Weitere Inhalte</h2>${ohne.map((id) => block(A.ix.nachId.get(id))).join('')}` : ''}`;
   }
 
+  // Eigene Fassung der Schülerin (liegt über dem Inhaltspaket, das Paket selbst bleibt unverändert)
+  const anzeige = (d) => PFA.bearbeitung.inhalt(d, A.bearb?.get(d.id));
+  function bearbKnoepfe(d) {
+    if (!PFA.bearbeitung.bearbeitbar(d)) return '';
+    return `<div class="bearb-reihe"><button class="leise bearb-knopf" data-aktion="bearbeiten" data-id="${h(d.id)}">✏️ Bearbeiten</button>${A.bearb?.has(d.id) ? `<button class="leise bearb-knopf" data-aktion="bearb-original" data-id="${h(d.id)}">↩︎ Original wiederherstellen</button>` : ''}</div>`;
+  }
   function quellenKnopf(d) { return (d.quellen ?? []).length ? `<button class="quelle-knopf" data-aktion="quelle" data-id="${h(d.id)}">Quelle</button>` : ''; }
   function statusChip(d) {
     let s = STATUS[d.status] ?? d.status;
     if (d.status === 'belegt' && d.umformuliert) s += ' ✏️';
     if (d.status === 'unklar' && d.unklar_grund) s += ` (${UNKLAR[d.unklar_grund] ?? d.unklar_grund})`;
-    return `<span class="chip chip-${h(d.status)}">${h(s)}</span>${A.korrigiert.has(d.id) ? '<span class="chip">✨ korrigiert – einmal neu ansehen</span>' : ''}${d.ueberschneidung_teil1 ? '<span class="chip">auch in PT 1</span>' : ''}${d.ueberarbeitung ? '<span class="chip">✍️ persönlich überarbeitet</span>' : ''}`;
+    return `<span class="chip chip-${h(d.status)}">${h(s)}</span>${A.korrigiert.has(d.id) ? '<span class="chip">✨ korrigiert – einmal neu ansehen</span>' : ''}${d.ueberschneidung_teil1 ? '<span class="chip">auch in PT 1</span>' : ''}${d.ueberarbeitung || A.bearb?.has(d.id) ? '<span class="chip chip-eigen">✍️ persönlich überarbeitet</span>' : ''}`;
   }
 
   function block(d) {
     if (!d) return '';
-    const i = d.inhalt ?? {};
+    const i = anzeige(d);
     let kern = '';
     if (d.typ === 'lernabschnitt') kern = `<p>${h(i.text)}</p>`;
     else if (d.typ === 'karte') kern = `<p class="frage">${h(i.vorderseite)}</p><p>${h(i.rueckseite)}</p>`;
@@ -175,7 +182,7 @@
     else kern = `<p>${h(JSON.stringify(i))}</p>`;
     const widerspruch = d.status === 'unklar' && d.unklar_grund === 'widerspruechlich'
       ? `<div class="widerspruch"><b>⚠️ Widerspruch – die App entscheidet nicht.</b><div class="nebeneinander">${(d.quellen ?? []).map(quelleBlock).join('')}</div></div>` : '';
-    return `<article class="block typ-${h(d.typ)} status-${h(d.status)}">${statusChip(d)}${kern}${widerspruch}${widerspruch ? '' : quellenKnopf(d)}</article>`;
+    return `<article class="block typ-${h(d.typ)} status-${h(d.status)}">${statusChip(d)}${kern}${widerspruch}${widerspruch ? '' : quellenKnopf(d)}${bearbKnoepfe(d)}</article>`;
   }
 
   function quelleBlock(q) {
@@ -229,7 +236,7 @@
     if (!S) return '<p>Keine Sitzung. <a href="#/start">Zur Startseite</a></p>';
     if (S.i >= S.karten.length) return sitzungsEnde();
     const { id, grund } = S.karten[S.i];
-    const d = A.ix.nachId.get(id), i = d.inhalt ?? {};
+    const d = A.ix.nachId.get(id), i = anzeige(d);
     const vorne = d.typ === 'karte' ? i.vorderseite : d.typ === 'begriff' ? i.begriff : i.frage;
     const hinten = d.typ === 'karte' ? i.rueckseite : d.typ === 'begriff' ? i.erklaerung : null;
     const mc = d.typ === 'frage' && Array.isArray(i.optionen);
@@ -242,7 +249,7 @@
           ${richtig ? `<p class="unter">Richtig. Wie sicher warst du?</p>${noten([2, 3, 4])}` : `<p class="unter">${T.nachFalsch}</p><button class="haupt" data-aktion="weiter">Weiter</button>`}${quellenKnopf(d)}`;
       }
     } else if (!S.gezeigt) unten = `<button class="haupt" data-aktion="zeigen">Antwort zeigen</button>`;
-    else unten = `<div class="antwort">${h(hinten ?? '')}</div>${quellenKnopf(d)}${noten([1, 2, 3, 4])}`;
+    else unten = `<div class="antwort">${A.bearb?.has(d.id) ? '<span class="chip chip-eigen">✍️ deine Fassung</span>' : ''}<p>${h(hinten ?? '')}</p></div><div class="reihe">${quellenKnopf(d)}${bearbKnoepfe(d)}</div>${noten([1, 2, 3, 4])}`;
     return `<div class="lernen"><div class="lernen-kopf"><span class="klein">${S.i + 1} von ${S.karten.length}</span>${speicherChip()}<button class="leise" data-aktion="pause">Pause</button></div>
       <p class="grund">${h(grund.text)}</p>${banner()}
       <div class="lernkarte"><p class="frage gross">${h(vorne)}</p>${unten}</div></div>`;
@@ -381,7 +388,57 @@
       ${(d.quellen ?? []).map(quelleBlock).join('')}
       <p class="klein">Prüfungsbezug: ${h(pb || t?.bezeichnung || '–')} · Status: ${h(STATUS[d.status] ?? d.status)}</p>
       ${d.umformuliert ? '<p class="klein">✏️ Der Text in der App ist umformuliert. Maßgeblich ist die Originalstelle.</p>' : ''}
-      ${d.ueberarbeitung ? `<p class="klein">✍️ <b>Persönlich überarbeitet</b> am ${h(new Date(d.ueberarbeitung.datum).toLocaleDateString('de-AT'))}. Ursprüngliche Antwort: „${h(Object.values(d.ueberarbeitung.original).join(' · '))}“</p>` : ''}</div>`;
+      ${d.ueberarbeitung ? `<p class="klein">✍️ <b>Persönlich überarbeitet</b> am ${h(new Date(d.ueberarbeitung.datum).toLocaleDateString('de-AT'))}. Ursprüngliche Antwort: „${h(Object.values(d.ueberarbeitung.original).join(' · '))}“</p>` : ''}
+      ${eigeneFassungInfo(d)}</div>`;
+  }
+  function eigeneFassungInfo(d) {
+    const b = A.bearb?.get(d.id);
+    if (!b) return '';
+    return `<p class="klein">✍️ <b>Persönlich überarbeitet</b> am ${h(new Date(b.datum).toLocaleDateString('de-AT'))} (in der App). Ursprüngliche Antwort: „${h((d.inhalt ?? {})[b.feld])}“</p>
+      ${PFA.bearbeitung.paketGeaendert(d, b) ? '<p class="klein">🆕 Die ursprüngliche Antwort wurde inzwischen neu geliefert. Mit „Original wiederherstellen“ siehst du die neue Fassung.</p>' : ''}
+      <p class="klein">Die Quelle bezieht sich auf die ursprüngliche Antwort.</p>`;
+  }
+
+  // ------------------------------------------------------------ Bearbeiten (Blatt)
+  function zeigeBearbeiten(id) {
+    const d = A.ix.nachId.get(id); if (!PFA.bearbeitung.bearbeitbar(d)) return;
+    const text = anzeige(d)[PFA.bearbeitung.feld(d)] ?? '';
+    const frage = d.inhalt?.vorderseite ?? d.inhalt?.begriff ?? '';
+    $('#blatt').innerHTML = `<div class="blatt-hinten" data-aktion="blatt-zu"></div><div class="blatt" role="dialog" aria-label="Antwort bearbeiten">
+      <div class="reihe zwischen"><h2>✏️ Antwort bearbeiten</h2><button class="leise" data-aktion="blatt-zu">Abbrechen</button></div>
+      ${frage ? `<p class="frage">${h(frage)}</p>` : ''}
+      <label class="klein" for="bearb-text">Deine Fassung:</label>
+      <textarea id="bearb-text" rows="7">${h(text)}</textarea>
+      <p class="klein" id="bearb-hinweis">Wird sofort auf dem Tablet gespeichert. Dein Lernfortschritt bei dieser Karte bleibt gleich. Das Original bleibt aufgehoben.</p>
+      <div class="reihe"><button class="haupt" data-aktion="bearb-speichern" data-id="${h(d.id)}">Speichern</button>
+      ${A.bearb?.has(d.id) ? `<button class="leise" data-aktion="bearb-original" data-id="${h(d.id)}">↩︎ Original wiederherstellen</button>` : ''}</div></div>`;
+    $('#bearb-text')?.focus();
+  }
+  function zeigeOriginalFrage(id) {
+    const d = A.ix.nachId.get(id); const b = A.bearb?.get(id); if (!d || !b) return;
+    $('#blatt').innerHTML = `<div class="blatt-hinten" data-aktion="blatt-zu"></div><div class="blatt" role="dialog" aria-label="Original wiederherstellen">
+      <h2>↩︎ Original wiederherstellen?</h2>
+      <p>Dann steht wieder die ursprüngliche Antwort da:</p><blockquote>„${h((d.inhalt ?? {})[b.feld])}“</blockquote>
+      <p class="klein">Deine Fassung wird dabei entfernt. Dein Lernfortschritt bleibt gleich.</p>
+      <div class="reihe"><button class="haupt" data-aktion="bearb-original-ja" data-id="${h(id)}">Ja, zurücksetzen</button><button class="leise" data-aktion="blatt-zu">Nein, behalten</button></div></div>`;
+  }
+  async function speichereBearbeitung(id) {
+    const d = A.ix.nachId.get(id); const feld = $('#bearb-text'); if (!d || !feld) return;
+    const text = feld.value;
+    if (!text.trim()) { $('#bearb-hinweis').textContent = 'Bitte schreib eine Antwort hinein (das Feld ist leer).'; return; }
+    if (PFA.bearbeitung.gleichWieOriginal(d, text)) {
+      if (A.bearb.has(id)) { await gesichert(() => A.db.del('bearbeitungen', id)); A.bearb.delete(id); }
+      $('#blatt').innerHTML = ''; toast('Gleich wie das Original – es gilt die ursprüngliche Antwort.'); return zeige();
+    }
+    const rec = PFA.bearbeitung.erstelle(d, text, new Date(), A.bearb.get(id));
+    await gesichert(() => A.db.put('bearbeitungen', rec));
+    A.bearb.set(id, rec);
+    $('#blatt').innerHTML = ''; toast('✓ Gespeichert – ab jetzt gilt deine Fassung'); return zeige();
+  }
+  async function stelleOriginalHer(id) {
+    await gesichert(() => A.db.del('bearbeitungen', id));
+    A.bearb.delete(id);
+    $('#blatt').innerHTML = ''; toast('↩︎ Original wiederhergestellt'); return zeige();
   }
 
   // ------------------------------------------------------------ Steuerung
@@ -430,6 +487,10 @@
     if (ak === 'pause') { A.sitzung.karten = A.sitzung.karten.slice(0, A.sitzung.i); await merkeSitzung(); return beende(); }
     if (ak === 'nachschlag') return starteSitzung({ ...A.sitzung.opt, grenzen: { neu: K.sitzung.nachschlag, wiederholungen: K.sitzung.nachschlag } });
     if (ak === 'quelle') return zeigeQuelle(el.dataset.id);
+    if (ak === 'bearbeiten') return zeigeBearbeiten(el.dataset.id);
+    if (ak === 'bearb-speichern') return speichereBearbeitung(el.dataset.id);
+    if (ak === 'bearb-original') return zeigeOriginalFrage(el.dataset.id);
+    if (ak === 'bearb-original-ja') return stelleOriginalHer(el.dataset.id);
     if (ak === 'blatt-zu') { $('#blatt').innerHTML = ''; return; }
     if (ak === 'einst') { await setzeEinst(el.dataset.k, isNaN(+el.dataset.w) ? el.dataset.w : +el.dataset.w); return zeige(); }
     if (ak === 'sicherung-speichern') { const s = A.bereiteSicherung ?? await PFA.sicherung.erstelle(A.db, 'manuell'); const r = await PFA.sicherung.speichereDatei(s); if (r !== 'abgebrochen') { A.sicherungErledigt = true; toast('Sicherung gespeichert'); } return zeige(); }

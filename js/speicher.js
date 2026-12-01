@@ -8,12 +8,15 @@
     karten: { keyPath: 'id' }, archiv: { keyPath: 'id' }, gelesen: { keyPath: 'id' },
     meilensteine: { keyPath: 'id' }, lerntage: { keyPath: 'tag' },
     revlog: { autoIncrement: true }, sicherungen: { autoIncrement: true }, faelle: { autoIncrement: true },
+    bearbeitungen: { keyPath: 'id' }, // seit Schema 2 (App 0.1.4): eigene Fassungen der Schülerin
   };
-  const LERNSTAND = ['karten', 'archiv', 'gelesen', 'meilensteine', 'lerntage', 'revlog', 'faelle', 'einstellungen'];
+  const LERNSTAND = ['karten', 'archiv', 'gelesen', 'meilensteine', 'lerntage', 'revlog', 'faelle', 'einstellungen', 'bearbeitungen'];
 
   // Migrationen: nur hinzufügen, nie Speicherbereiche löschen. Index = Zielversion.
   const MIGRATIONEN = {
-    1: (db) => { for (const [n, o] of Object.entries(STORES)) if (!db.objectStoreNames.contains(n)) db.createObjectStore(n, o); },
+    1: (db) => { for (const [n, o] of Object.entries(STORES)) if (n !== 'bearbeitungen' && !db.objectStoreNames.contains(n)) db.createObjectStore(n, o); },
+    // 2: nur NEU anlegen – alle bestehenden Bereiche (Lernstand) bleiben unberührt.
+    2: (db) => { if (!db.objectStoreNames.contains('bearbeitungen')) db.createObjectStore('bearbeitungen', STORES.bearbeitungen); },
   };
 
   function oeffne(name) {

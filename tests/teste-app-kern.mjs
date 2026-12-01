@@ -11,7 +11,7 @@ const ctx = { console, Date, Math, JSON, Promise, setTimeout, Map, Set, Error, A
 ctx.globalThis = ctx;
 vm.createContext(ctx);
 for (const f of ['vendor/ts-fsrs-6.0.1.umd.js', 'js/texte.js', 'js/kern/konfig.js', 'js/kern/fsrs-adapter.js', 'js/kern/paket.js',
-  'js/kern/fortschritt.js', 'js/kern/lernstand.js', 'js/kern/meilensteine.js', 'js/kern/sitzung.js', 'js/baer.js', 'platzhalter/platzhalter-inhalt.js'])
+  'js/kern/fortschritt.js', 'js/kern/lernstand.js', 'js/kern/meilensteine.js', 'js/kern/sitzung.js', 'js/kern/bearbeitung.js', 'js/baer.js', 'platzhalter/platzhalter-inhalt.js'])
   vm.runInContext(readFileSync(join(APP, f), 'utf8'), ctx, { filename: f });
 const P = ctx.PFA;
 
@@ -150,6 +150,26 @@ p(dm.geplant === 40, 'Geplante Anzahl wird übernommen (für „x von ca. y“)'
   let k = k0; for (let i = 0; i < 10; i++) k = S.haengeNochmalAn(k, 'a');
   p(k.filter((x) => x.id === 'a').length === 1 + S.MAX_NOCHMAL, `Höchstens ${S.MAX_NOCHMAL} Wiederholungen pro Karte und Runde (keine Endlosschleife)`);
   p(!P.TEXTE.grund.nochmal.toLowerCase().match(new RegExp(P.VERBOTENE_WOERTER.join('|'))), 'Grund-Text „Nochmal“ ohne Druck-Wörter');
+}
+
+// ---------- Eigene Bearbeitungen (0.1.4)
+{
+  const B = P.bearbeitung, jetzt = D('2026-12-01T21:00:00');
+  const karte = { id: 'k1', typ: 'karte', inhalt: { vorderseite: 'Frage?', rueckseite: 'Original' } };
+  const kopie = JSON.stringify(karte);
+  const b = B.erstelle(karte, '  Meine Fassung  ', jetzt);
+  p(b.id === 'k1' && b.feld === 'rueckseite' && b.text === 'Meine Fassung' && b.basis === 'Original', 'Bearbeitung: Feld, Text (ohne Leerzeichen am Rand) und Basis werden gemerkt');
+  p(B.inhalt(karte, b).rueckseite === 'Meine Fassung' && B.inhalt(karte, b).vorderseite === 'Frage?', 'Anzeige: eigene Fassung liegt über der Antwort, Frage bleibt');
+  p(JSON.stringify(karte) === kopie, 'Das Inhaltspaket wird beim Bearbeiten NICHT verändert');
+  p(B.inhalt(karte, null).rueckseite === 'Original', 'Ohne Bearbeitung (bzw. nach „Original wiederherstellen“) gilt wieder das Original');
+  p(!B.paketGeaendert(karte, b) && B.paketGeaendert({ ...karte, inhalt: { ...karte.inhalt, rueckseite: 'Neu geliefert' } }, b), 'Neues Paket mit geänderter Originalantwort wird erkannt');
+  let leer = false; try { B.erstelle(karte, '   ', jetzt); } catch (_) { leer = true; }
+  p(leer, 'Leere Antwort wird nicht gespeichert');
+  p(B.gleichWieOriginal(karte, ' Original ') && !B.gleichWieOriginal(karte, 'Anders'), 'Gleicher Text wie das Original wird erkannt (dann keine eigene Fassung)');
+  p(B.bearbeitbar(karte) && B.bearbeitbar({ id: 'b', typ: 'begriff', inhalt: { begriff: 'x', erklaerung: 'y' } }) && !B.bearbeitbar({ id: 'f', typ: 'frage', inhalt: { frage: 'x', optionen: [] } }) && !B.bearbeitbar({ id: 'p', typ: 'praxismassnahme', inhalt: {} }), 'Bearbeitbar: Karten, Begriffe, Lernabschnitte – nicht Auswahlfragen und Praxisabläufe');
+  const b2 = B.erstelle(karte, 'Zweite Fassung', D('2026-12-02T08:00:00'), b);
+  p(b2.erstellt === b.erstellt && b2.datum !== b.datum, 'Erneutes Bearbeiten: erstes Datum bleibt, letztes Datum wird aktualisiert');
+  p(P.KONFIG.speicherSchema === 2, 'Speicher-Schema 2 (neuer Bereich „bearbeitungen“)');
 }
 
 console.log(`\n${ok} bestanden, ${schlecht} fehlgeschlagen`);

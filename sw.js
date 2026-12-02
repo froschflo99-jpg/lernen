@@ -1,6 +1,6 @@
 // Service Worker: hält die App-Hülle offline bereit. Enthält KEINE Lerninhalte und keinen Lernstand
 // (die liegen in IndexedDB). Bei neuer App-Version VERSION erhöhen – der Lernstand bleibt davon unberührt.
-const VERSION = 'pfa-huelle-0.1.4';
+const VERSION = 'pfa-huelle-0.1.5';
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'vendor/ts-fsrs-6.0.1.umd.js',
   'js/texte.js', 'js/kern/konfig.js', 'js/kern/fsrs-adapter.js', 'js/kern/paket.js', 'js/kern/fortschritt.js',
   'js/kern/lernstand.js', 'js/kern/meilensteine.js', 'js/kern/sitzung.js', 'js/kern/bearbeitung.js', 'js/speicher.js', 'js/sicherung.js',

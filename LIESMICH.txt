@@ -1,4 +1,4 @@
-PFA Lern-App – App-Hülle (Version 0.1.4, 01.12.2026)
+PFA Lern-App – App-Hülle (Version 0.1.5, 02.12.2026)
 ====================================================
 Dieser Ordner wird später öffentlich gehostet. Er enthält KEINE Lerninhalte,
 keine Quellen und keinen Lernstand. Lerninhalte kommen nur über den Import
@@ -30,6 +30,12 @@ Antwort unter „Quelle“. „↩︎ Original wiederherstellen“ (mit Rückfra
 Der Lernfortschritt hängt an der ID und bleibt in beiden Fällen gleich. In der Sicherungsdatei enthalten.
 Nicht bearbeitbar: Auswahlfragen und Praxisabläufe. Liefert ein neues Paket eine geänderte Originalantwort,
 bleibt die eigene Fassung; unter „Quelle“ steht dann ein Hinweis.
+
+Tabellen in Lernabschnitten (seit 0.1.5)
+----------------------------------------
+Ein Lernabschnitt kann neben „text“ auch „titel“ und „tabelle“ ({ spalten: [...], zeilen: [[...]] }) haben.
+Die Tabelle wird im Abschnitt angezeigt; breite Tabellen lassen sich seitlich wischen. Erste Spalte = Zeilenkopf.
+Bearbeiten ändert nur den Text, nicht die Tabelle. Erstes Beispiel: „Wer darf was?“ (Wunsch der Schülerin, 02.12.).
 
 Probemodus und echter Lernstand
 -------------------------------

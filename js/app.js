@@ -170,11 +170,18 @@
     return `<span class="chip chip-${h(d.status)}">${h(s)}</span>${A.korrigiert.has(d.id) ? '<span class="chip">✨ korrigiert – einmal neu ansehen</span>' : ''}${d.ueberschneidung_teil1 ? '<span class="chip">auch in PT 1</span>' : ''}${d.ueberarbeitung || A.bearb?.has(d.id) ? '<span class="chip chip-eigen">✍️ persönlich überarbeitet</span>' : ''}`;
   }
 
+  // Tabelle in einem Lernabschnitt (inhalt.tabelle = { spalten: [...], zeilen: [[...], ...] }); breite Tabellen scrollen seitlich.
+  function tabelle(t) {
+    if (!t || !Array.isArray(t.zeilen) || !t.zeilen.length) return '';
+    const kopf = Array.isArray(t.spalten) && t.spalten.length ? `<thead><tr>${t.spalten.map((x) => `<th>${h(x)}</th>`).join('')}</tr></thead>` : '';
+    return `<div class="tabelle-rahmen"><table class="lern-tabelle">${kopf}<tbody>${t.zeilen.map((z) => `<tr>${(Array.isArray(z) ? z : [z]).map((x, k) => k === 0 ? `<th scope="row">${h(x)}</th>` : `<td>${h(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+
   function block(d) {
     if (!d) return '';
     const i = anzeige(d);
     let kern = '';
-    if (d.typ === 'lernabschnitt') kern = `<p>${h(i.text)}</p>`;
+    if (d.typ === 'lernabschnitt') kern = `${i.titel ? `<h3 class="la-titel">${h(i.titel)}</h3>` : ''}${i.text ? `<p>${h(i.text)}</p>` : ''}${tabelle(i.tabelle)}`;
     else if (d.typ === 'karte') kern = `<p class="frage">${h(i.vorderseite)}</p><p>${h(i.rueckseite)}</p>`;
     else if (d.typ === 'begriff') kern = `<p class="frage">${h(i.begriff)}</p><p>${h(i.erklaerung)}</p>`;
     else if (d.typ === 'frage') kern = `<p class="frage">${h(i.frage)}</p>${Array.isArray(i.optionen) ? `<ul>${i.optionen.map((o, k) => `<li>${k === i.richtig ? '✔︎ ' : ''}${h(o)}</li>`).join('')}</ul>` : ''}`;

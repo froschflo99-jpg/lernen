@@ -185,3 +185,12 @@ body[data-seite="lernen"] #gespeichert { bottom: 16px; }
 .chip-eigen { background: #FFF4E0; border-color: #E8C48A; }
 #bearb-text { width: 100%; box-sizing: border-box; font: inherit; font-size: 1.1rem; line-height: 1.45; padding: .8rem; border-radius: 12px; border: 1px solid var(--linie); background: var(--flaeche); color: inherit; margin: .3rem 0 .6rem; resize: vertical; }
 .antwort .chip-eigen { display: inline-block; margin-bottom: .4rem; }
+
+/* 0.1.5: Tabellen in Lernabschnitten */
+.la-titel { margin: .2rem 0 .5rem; font-size: 1.1rem; }
+.tabelle-rahmen { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: .6rem 0; border: 1px solid var(--linie); border-radius: 12px; }
+.lern-tabelle { border-collapse: collapse; width: 100%; min-width: 520px; font-size: .95rem; }
+.lern-tabelle th, .lern-tabelle td { padding: .55rem .7rem; border-bottom: 1px solid var(--linie); text-align: left; vertical-align: top; }
+.lern-tabelle thead th { background: var(--flaeche); position: sticky; top: 0; font-weight: 600; }
+.lern-tabelle tbody th { font-weight: 600; }
+.lern-tabelle tbody tr:nth-child(even) td, .lern-tabelle tbody tr:nth-child(even) th { background: rgba(0,0,0,.025); }

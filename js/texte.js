@@ -16,6 +16,7 @@
       auffrischen_halten: 'Auffrischen – damit es bis zur Prüfung hält',
       aus_fall: 'Aus deiner Fallübung',
       nochmal: 'Nochmal – gleich noch einmal üben',
+      ueben: 'Freiwillig üben – wäre noch nicht dran',
       neu: (thema, abschnitt) => `Neu – ${thema}${abschnitt ? ', ' + abschnitt : ''}`,
     },
     begruessung: ['Schön, dass du da bist!', 'Hallo! Schön, dich zu sehen.', 'Willkommen zurück!', 'Hallo, wir machen in deinem Tempo weiter.'],

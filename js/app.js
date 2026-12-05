@@ -160,12 +160,12 @@
   const anzeige = (d) => PFA.bearbeitung.inhalt(d, A.bearb?.get(d.id));
   function bearbKnoepfe(d) {
     if (!PFA.bearbeitung.bearbeitbar(d)) return '';
-    return `<div class="bearb-reihe"><button class="leise bearb-knopf" data-aktion="bearbeiten" data-id="${h(d.id)}">✏️ Bearbeiten</button>${A.bearb?.has(d.id) ? `<button class="leise bearb-knopf" data-aktion="bearb-original" data-id="${h(d.id)}">↩︎ Original wiederherstellen</button>` : ''}</div>`;
+    return `<div class="bearb-reihe"><button class="bearb-knopf" data-aktion="bearbeiten" data-id="${h(d.id)}">✏️ Bearbeiten</button>${A.bearb?.has(d.id) ? `<button class="leise bearb-knopf" data-aktion="bearb-original" data-id="${h(d.id)}">↩︎ Original wiederherstellen</button>` : ''}</div>`;
   }
   function quellenKnopf(d) { return (d.quellen ?? []).length ? `<button class="quelle-knopf" data-aktion="quelle" data-id="${h(d.id)}">Quelle</button>` : ''; }
   function statusChip(d) {
     let s = STATUS[d.status] ?? d.status;
-    if (d.status === 'belegt' && d.umformuliert) s += ' ✏️';
+    // früher „✏️“ für umformuliert – sah aus wie der Bearbeiten-Stift und reagierte nicht (gemeldet 03.12.2026); Hinweis steht unter „Quelle“
     if (d.status === 'unklar' && d.unklar_grund) s += ` (${UNKLAR[d.unklar_grund] ?? d.unklar_grund})`;
     return `<span class="chip chip-${h(d.status)}">${h(s)}</span>${A.korrigiert.has(d.id) ? '<span class="chip">✨ korrigiert – einmal neu ansehen</span>' : ''}${d.ueberschneidung_teil1 ? '<span class="chip">auch in PT 1</span>' : ''}${d.ueberarbeitung || A.bearb?.has(d.id) ? '<span class="chip chip-eigen">✍️ persönlich überarbeitet</span>' : ''}`;
   }
@@ -218,7 +218,8 @@
 
   // ------------------------------------------------------------ Abfragen (der Bär ist hier bewusst NICHT zu sehen)
   async function starteSitzung(opt) {
-    const s = PFA.sitzung.stelleZusammen({ ix: A.ix, lernMap: A.lernMap, jetzt: new Date(), grenzen: opt.grenzen ?? sitzungsGrenzen(), nurThema: opt.nurThema, nurIds: opt.nurIds });
+    const s = PFA.sitzung.stelleZusammen({ ix: A.ix, lernMap: A.lernMap, jetzt: new Date(), grenzen: opt.grenzen ?? sitzungsGrenzen(), nurThema: opt.nurThema, nurIds: opt.nurIds, auffuellen: opt.auffuellen ?? 0 });
+    if (!s.karten.length) { toast('Hier gibt es gerade keine Karten zum Üben.'); return; }
     A.sitzung = { karten: s.karten, i: 0, gezeigt: false, gewaehlt: null, erledigt: 0, herkunft: opt.herkunft, opt };
     A.feierInDieserSitzung = false;
     await merkeSitzung();
@@ -305,7 +306,7 @@
     const zeigeFeier = m && feiern !== 'aus';
     return `<div class="ende ${zeigeFeier && feiern === 'an' ? 'feiern' : ''}"><span class="baer-platz" data-aktion="baer">${PFA.baer.svg(PFA.meilensteine.baerStufe(A.erreicht), { groesse: 150, interaktiv: true })}</span>
       <h1>${h(T.sitzungsende(S.erledigt))}</h1>${zeigeFeier ? `<p class="feier">${h(T.meilenstein(m.titel))}</p>` : ''}
-      <p class="klein speicher-ende">✓ ${h(T.endeGespeichert)}</p><div class="reihe"><button data-aktion="nachschlag">Noch ${K.sitzung.nachschlag} Karten</button><a class="knopf haupt-klein" href="#/start">Zur Startseite</a></div></div>`;
+      <p class="klein speicher-ende">✓ ${h(T.endeGespeichert)}</p><div class="reihe">${S.opt?.herkunft === 'abschnitt' ? `<button data-aktion="nachschlag">Abschnitt nochmal üben</button><a class="knopf" href="#/abschnitt/${h(S.opt.abschnitt)}">Zurück zum Abschnitt</a>` : S.opt?.herkunft === 'thema' ? `<button data-aktion="nachschlag">Noch ${K.sitzung.nachschlag} Karten aus diesem Thema</button><a class="knopf" href="#/thema/${h(S.opt.nurThema)}">Zurück zum Thema</a>` : `<button data-aktion="nachschlag">Noch ${K.sitzung.nachschlag} Karten</button>`}<a class="knopf haupt-klein" href="#/start">Zur Startseite</a></div></div>`;
   }
 
   // ------------------------------------------------------------ Fall üben (geplant – E4/E5)
@@ -478,8 +479,8 @@
     const ak = el.dataset.aktion;
     if (ak === 'baer') return PFA.baer.reagiere(el);
     if (ak === 'weiterlernen') return starteSitzung({ herkunft: 'weiterlernen' });
-    if (ak === 'thema-lernen') return starteSitzung({ herkunft: 'thema', nurThema: el.dataset.thema });
-    if (ak === 'abschnitt-lernen') return starteSitzung({ herkunft: 'abschnitt', nurIds: new Set(A.ix.abschnitte.get(el.dataset.abschnitt)?.inhalte ?? []), grenzen: { neu: 50, wiederholungen: 50 } });
+    if (ak === 'thema-lernen') return starteSitzung({ herkunft: 'thema', nurThema: el.dataset.thema, auffuellen: K.sitzung.nachschlag });
+    if (ak === 'abschnitt-lernen') return starteSitzung({ herkunft: 'abschnitt', abschnitt: el.dataset.abschnitt, nurIds: new Set(A.ix.abschnitte.get(el.dataset.abschnitt)?.inhalte ?? []), grenzen: { neu: 50, wiederholungen: 50 }, auffuellen: 50 });
     if (ak === 'zeigen') { A.sitzung.gezeigt = true; return zeige(); }
     if (ak === 'option') {
       const S = A.sitzung, d = A.ix.nachId.get(S.karten[S.i].id);
@@ -492,7 +493,7 @@
     if (ak === 'fortsetzen' && A.laufend) { setzeRundeFort(); location.hash = '#/lernen'; return zeige(); }
     if (ak === 'note') { el.disabled = true; return PFA.app.bewerteUndPruefe(+el.dataset.note); }
     if (ak === 'pause') { A.sitzung.karten = A.sitzung.karten.slice(0, A.sitzung.i); await merkeSitzung(); return beende(); }
-    if (ak === 'nachschlag') return starteSitzung({ ...A.sitzung.opt, grenzen: { neu: K.sitzung.nachschlag, wiederholungen: K.sitzung.nachschlag } });
+    if (ak === 'nachschlag') return starteSitzung({ ...A.sitzung.opt, grenzen: { neu: K.sitzung.nachschlag, wiederholungen: K.sitzung.nachschlag }, ...(A.sitzung.opt?.herkunft === 'abschnitt' ? { grenzen: { neu: 50, wiederholungen: 50 } } : {}), auffuellen: A.sitzung.opt?.herkunft === 'weiterlernen' || !A.sitzung.opt?.herkunft ? 0 : (A.sitzung.opt.auffuellen ?? 0) });
     if (ak === 'quelle') return zeigeQuelle(el.dataset.id);
     if (ak === 'bearbeiten') return zeigeBearbeiten(el.dataset.id);
     if (ak === 'bearb-speichern') return speichereBearbeitung(el.dataset.id);

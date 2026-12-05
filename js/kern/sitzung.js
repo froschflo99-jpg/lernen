@@ -3,7 +3,7 @@
 (function (PFA) {
   const T = () => PFA.TEXTE;
 
-  function stelleZusammen({ ix, lernMap, jetzt, grenzen, nurThema = null, nurIds = null }) {
+  function stelleZusammen({ ix, lernMap, jetzt, grenzen, nurThema = null, nurIds = null, auffuellen = 0 }) {
     const g = { ...PFA.KONFIG.sitzung, ...(grenzen ?? {}) };
     const themen = ix.themen.filter((t) => !nurThema || t.schluessel === nurThema);
     const reihenfolge = themen.flatMap((t) => t.abfragbar).filter((id) => !nurIds || nurIds.has(id));
@@ -24,6 +24,14 @@
       const thema = ix.themaVon.get(id);
       const abschnitt = ix.abschnitte.get(ix.abschnittVon.get(id));
       auswahl.push({ id, grund: { art: 'neu', text: T().grund.neu(thema?.bezeichnung ?? '', abschnitt?.titel) } });
+    }
+    // Freiwillig üben (Abschnitt/Thema gezielt gewählt): Ist zu wenig fällig, kommen auch Karten dazu, die noch nicht dran wären –
+    // sonst endet die Runde sofort mit 0 Karten (Fehler, gemeldet 03.12.2026). Reihenfolge: was am ehesten wieder dran ist, zuerst.
+    if (auffuellen > auswahl.length) {
+      const schon = new Set(auswahl.map((k) => k.id));
+      const rest = reihenfolge.filter((id) => !schon.has(id) && lernMap.get(id)?.bewertungen)
+        .sort((a, b) => PFA.fsrs.belebe(lernMap.get(a).fsrs).dueAt - PFA.fsrs.belebe(lernMap.get(b).fsrs).dueAt);
+      for (const id of rest.slice(0, auffuellen - auswahl.length)) auswahl.push({ id, grund: { art: 'ueben', text: T().grund.ueben } });
     }
     return {
       karten: auswahl,

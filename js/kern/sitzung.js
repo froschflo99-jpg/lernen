@@ -5,7 +5,8 @@
 
   function stelleZusammen({ ix, lernMap, jetzt, grenzen, nurThema = null, nurIds = null, auffuellen = 0 }) {
     const g = { ...PFA.KONFIG.sitzung, ...(grenzen ?? {}) };
-    const themen = ix.themen.filter((t) => !nurThema || t.schluessel === nurThema);
+    const gezielt = PFA.KONFIG.nurGezielt ?? [];
+    const themen = ix.themen.filter((t) => nurThema ? t.schluessel === nurThema : !gezielt.includes(t.nr));
     const reihenfolge = themen.flatMap((t) => t.abfragbar).filter((id) => !nurIds || nurIds.has(id));
     const wiederholung = [], neu = [];
     for (const id of reihenfolge) {

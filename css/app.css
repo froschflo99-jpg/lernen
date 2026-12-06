@@ -194,3 +194,13 @@ body[data-seite="lernen"] #gespeichert { bottom: 16px; }
 .lern-tabelle thead th { background: var(--flaeche); position: sticky; top: 0; font-weight: 600; }
 .lern-tabelle tbody th { font-weight: 600; }
 .lern-tabelle tbody tr:nth-child(even) td, .lern-tabelle tbody tr:nth-child(even) th { background: rgba(0,0,0,.025); }
+
+/* 📖 Grundlagen (0.1.7) */
+.grund-liste { display: grid; gap: .75rem; }
+.grund-kachel { display: flex; gap: .9rem; align-items: center; text-decoration: none; color: inherit; }
+.grund-sym { font-size: 1.8rem; }
+.term-gruppe { border: 1px solid var(--linie); border-radius: var(--r); margin: .6rem 0; padding: .3rem .8rem; background: var(--flaeche); }
+.term-gruppe summary { cursor: pointer; padding: .5rem 0; font-weight: 600; }
+.term-tabelle td, .term-tabelle th { width: 50%; }
+button.verdeckt { font-size: .85rem; padding: .25rem .7rem; border-style: dashed; opacity: .8; }
+.chip-ergaenzung { background: #efe4fb; }

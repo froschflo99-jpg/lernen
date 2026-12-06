@@ -4,7 +4,7 @@
   const h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const $ = (sel) => document.querySelector(sel);
   const QUELLENART = { offizielle_vorgabe: '📘 Offizielle Vorgabe', unterricht: '📙 Unterricht', lehreruebung: '📗 Lehrerübung', fruehere_pruefung: '📕 Frühere Prüfung', rechtsquelle: '⚖️ Rechtsquelle', eigene_ki_unterstuetzt: '📓 Eigene Unterlage (KI-unterstützt)' };
-  const STATUS = { belegt: '✅ Quellenbelegt', unklar: '🟠 Unklar', 'ki-erstellt': '🟣 KI-erstellt' };
+  const STATUS = { belegt: '✅ Quellenbelegt', unklar: '🟠 Unklar', 'ki-erstellt': '🟣 KI-erstellt', ergaenzung: '🟣 Deine Ergänzung (ohne Unterlage)' };
   const UNKLAR = { widerspruechlich: 'widersprüchlich', unlesbar: 'unlesbar', unvollstaendig: 'unvollständig' };
   const SIMULATION_STUFEN = ['Fall ziehen', 'Ausgangssituation', 'Krankheitsbild und Zusammenhänge', 'Pflegeinterventionen mit Begründung', 'Prophylaxen, Beobachtung, Dokumentation', 'Praxis: passende Maßnahme', 'Auswertung: das lief gut / zum Nacharbeiten'];
 
@@ -124,8 +124,8 @@
 
   function themenAnsicht() {
     const th = themen();
-    const pt2 = th.filter((t) => t.pruefung === K.hauptpruefung);
-    const g = PFA.fortschritt.gesamt(th, K.hauptpruefung);
+    const pt2 = th.filter((t) => t.pruefung === K.hauptpruefung && !(K.nurGezielt ?? []).includes(t.nr));
+    const g = PFA.fortschritt.gesamt(th.filter((t) => !(K.nurGezielt ?? []).includes(t.nr)), K.hauptpruefung);
     const med = th.filter((t) => t.pruefung !== K.hauptpruefung && t.status === 'aktiv');
     return `${banner()}<h1>Themen PT 2</h1>
       <p class="gesamt">Gefestigt: <b>${Math.round(g.anteilGefestigt * 100)} %</b> deiner bisherigen Inhalte · <b>${g.themenMitInhalt} von ${g.themenGesamt}</b> Themen in der App</p>
@@ -203,6 +203,41 @@
     return `<div class="luecke"><p>${kopf}</p><p>${h(l.text)}</p>${l.offener_punkt ? `<p class="offen">${T.offenKlaerung} (${h(l.offener_punkt)})${op ? ': ' + h(op.frage) : ''}</p>` : ''}</div>`;
   }
 
+  // 📖 Grundlagen (Wunsch der Schülerin 05.12.2026): Wer darf was? · Arzneimittel · Terminologie
+  function grundlagenAnsicht() {
+    const th = themen();
+    const kompetenz = th.find((t) => t.nr === 'kompetenz');
+    let arznei = null;
+    for (const [aid, a] of A.ix.abschnitte) if (!arznei && (a.inhalte ?? []).some((x) => { const d = A.ix.nachId.get(x); return d?.typ === 'lernabschnitt' && d.inhalt?.tabelle && /arzneimittel/i.test(d.inhalt?.titel ?? ''); })) arznei = aid;
+    const term = th.find((t) => t.nr === 'terminologie');
+    const kachel = (href, sym, titel, text) => `<a class="karte grund-kachel" href="${href}"><span class="grund-sym" aria-hidden="true">${sym}</span><span><b>${h(titel)}</b><br><span class="klein">${h(text)}</span></span></a>`;
+    return `${banner()}<h1>Grundlagen</h1><p class="unter">Das brauchst du in jedem Thema.</p><div class="grund-liste">
+      ${kompetenz ? kachel(`#/thema/${kompetenz.schluessel}/theorie`, '⚖️', 'Wer darf was?', 'PA · PFA · DGKP · ärztliche Anordnung – Tabelle und Quiz') : ''}
+      ${arznei ? kachel(`#/abschnitt/${arznei}`, '💊', 'Arzneimittel', 'Übersicht der Arzneimittelgruppen') : ''}
+      ${term ? kachel('#/terminologie', '🔤', 'Terminologie', `${term.abfragbar.length} Fachbegriffe zum Auf- und Zuklappen`) : '<p class="unter">Terminologie: kommt mit dem nächsten Inhaltspaket.</p>'}
+      </div>`;
+  }
+  function terminologieAnsicht() {
+    const t = themen().find((x) => x.nr === 'terminologie');
+    if (!t || !t.einheit) return `${banner()}<a class="zurueck" href="#/grundlagen">‹ Grundlagen</a><h1>Terminologie</h1><p class="unter">Kommt mit dem nächsten Inhaltspaket.</p>`;
+    const modus = A.termModus ?? 'alles';
+    const zelle = (text, verdeckt, id, seite) => verdeckt && !A.termOffen?.has(`${id}:${seite}`)
+      ? `<td><button class="verdeckt" data-aktion="term-zeigen" data-id="${h(id)}" data-seite="${seite}">antippen</button></td>` : `<td>${h(text)}</td>`;
+    const gruppen = (t.einheit.teile?.theorie ?? []).map((a) => {
+      const zeilen = (a.inhalte ?? []).map((id) => A.ix.nachId.get(id)).filter(Boolean).map((d) => { const i = anzeige(d);
+        return `<tr>${zelle(i.begriff, modus === 'fach', d.id, 'f')}${zelle(i.erklaerung, modus === 'deutsch', d.id, 'd')}</tr>`; }).join('');
+      return `<details class="term-gruppe"${A.termAuf?.has(a.id) ? ' open' : ''} data-gruppe="${h(a.id)}"><summary>${h(a.titel)} <span class="klein">(${(a.inhalte ?? []).length})</span></summary>
+        <div class="tabelle-rahmen"><table class="lern-tabelle term-tabelle"><thead><tr><th>Fachbegriff</th><th>Deutsch</th></tr></thead><tbody>${zeilen}</tbody></table></div></details>`;
+    }).join('');
+    const knopf = (m, text) => `<a role="tab" aria-selected="${modus === m}" href="#/terminologie" data-aktion="term-modus" data-modus="${m}">${text}</a>`;
+    return `${banner()}<a class="zurueck" href="#/grundlagen">‹ Grundlagen</a><h1>Terminologie</h1>
+      <p class="klein">Aus deiner „LERNHILFE: Fachausdrücke“. Tippe auf ein Thema zum Aufklappen. Zum Üben eine Spalte verdecken und antippen.</p>
+      <div class="umschalter" role="tablist">${knopf('alles', 'Alles zeigen')}${knopf('deutsch', 'Deutsch verdecken')}${knopf('fach', 'Fachbegriff verdecken')}</div>
+      <div class="reihe"><button class="leise" data-aktion="term-alle" data-auf="1">Alle aufklappen</button><button class="leise" data-aktion="term-alle" data-auf="0">Alle zuklappen</button></div>
+      ${gruppen}
+      ${t.abfragbar.length ? `<button class="haupt" data-aktion="thema-lernen" data-thema="${t.schluessel}">Begriffe als Karteikarten lernen</button>` : ''}`;
+  }
+
   function abschnittAnsicht(id) {
     const a = A.ix.abschnitte.get(id);
     if (!a) return '<p>Abschnitt nicht gefunden.</p>';
@@ -257,7 +292,7 @@
           ${richtig ? `<p class="unter">Richtig. Wie sicher warst du?</p>${noten([2, 3, 4])}` : `<p class="unter">${T.nachFalsch}</p><button class="haupt" data-aktion="weiter">Weiter</button>`}${quellenKnopf(d)}`;
       }
     } else if (!S.gezeigt) unten = `<button class="haupt" data-aktion="zeigen">Antwort zeigen</button>`;
-    else unten = `<div class="antwort">${A.bearb?.has(d.id) ? '<span class="chip chip-eigen">✍️ deine Fassung</span>' : ''}<p>${h(hinten ?? '')}</p></div><div class="reihe">${quellenKnopf(d)}${bearbKnoepfe(d)}</div>${noten([1, 2, 3, 4])}`;
+    else unten = `<div class="antwort">${d.status === 'ergaenzung' ? '<span class="chip chip-ergaenzung">🟣 deine Ergänzung – noch ohne Unterlage</span>' : ''}${A.bearb?.has(d.id) ? '<span class="chip chip-eigen">✍️ deine Fassung</span>' : ''}<p>${h(hinten ?? '')}</p></div><div class="reihe">${quellenKnopf(d)}${bearbKnoepfe(d)}</div>${noten([1, 2, 3, 4])}`;
     return `<div class="lernen"><div class="lernen-kopf"><span class="klein">${S.i + 1} von ${S.karten.length}</span>${speicherChip()}<button class="leise" data-aktion="pause">Pause</button></div>
       <p class="grund">${h(grund.text)}</p>${banner()}
       <div class="lernkarte"><p class="frage gross">${h(vorne)}</p>${unten}</div></div>`;
@@ -453,10 +488,10 @@
   function route() { return (location.hash.replace(/^#\/?/, '') || 'start').split('/'); }
   function zeige() {
     const [seite, a, b] = route();
-    const inhalt = { start, themen: themenAnsicht, thema: () => themaAnsicht(a, b), abschnitt: () => abschnittAnsicht(a), lernen: lernAnsicht, fall: fallAnsicht, mehr: mehrAnsicht }[seite] ?? start;
+    const inhalt = { start, themen: themenAnsicht, thema: () => themaAnsicht(a, b), abschnitt: () => abschnittAnsicht(a), lernen: lernAnsicht, fall: fallAnsicht, mehr: mehrAnsicht, grundlagen: grundlagenAnsicht, terminologie: terminologieAnsicht }[seite] ?? start;
     $('#inhalt').innerHTML = inhalt();
     document.body.dataset.seite = seite;
-    for (const n of document.querySelectorAll('#nav a')) n.setAttribute('aria-current', String(n.dataset.seite === (seite === 'thema' || seite === 'abschnitt' ? 'themen' : seite)));
+    for (const n of document.querySelectorAll('#nav a')) n.setAttribute('aria-current', String(n.dataset.seite === (seite === 'thema' || seite === 'abschnitt' ? 'themen' : seite === 'terminologie' ? 'grundlagen' : seite)));
     // „Durchgearbeitet“ zählt nur bei Abschnitten mit Inhalten (leere Gerüst-Abschnitte lösen keinen Meilenstein aus)
     if (seite === 'abschnitt' && a && !A.gelesen.has(a) && (A.ix.abschnitte.get(a)?.inhalte ?? []).some((x) => A.ix.nachId.has(x))) markiereGelesen(a);
     if (seite !== 'lernen') window.scrollTo(0, 0);
@@ -479,6 +514,14 @@
     const ak = el.dataset.aktion;
     if (ak === 'baer') return PFA.baer.reagiere(el);
     if (ak === 'weiterlernen') return starteSitzung({ herkunft: 'weiterlernen' });
+    if (ak === 'term-modus') { e.preventDefault(); A.termModus = el.dataset.modus; A.termOffen = new Set(); return zeige(); }
+    if (ak === 'term-zeigen') { // ohne Neuaufbau aufdecken (Bildschirm springt nicht nach oben)
+      (A.termOffen ??= new Set()).add(`${el.dataset.id}:${el.dataset.seite}`);
+      const d = A.ix.nachId.get(el.dataset.id); const i = d ? anzeige(d) : {};
+      el.parentElement.textContent = el.dataset.seite === 'f' ? i.begriff ?? '' : i.erklaerung ?? ''; return;
+    }
+    if (ak === 'term-alle') { const auf = el.dataset.auf === '1'; A.termAuf = new Set();
+      for (const det of document.querySelectorAll('details.term-gruppe')) { det.open = auf; if (auf) A.termAuf.add(det.dataset.gruppe); } return; }
     if (ak === 'thema-lernen') return starteSitzung({ herkunft: 'thema', nurThema: el.dataset.thema, auffuellen: K.sitzung.nachschlag });
     if (ak === 'abschnitt-lernen') return starteSitzung({ herkunft: 'abschnitt', abschnitt: el.dataset.abschnitt, nurIds: new Set(A.ix.abschnitte.get(el.dataset.abschnitt)?.inhalte ?? []), grenzen: { neu: 50, wiederholungen: 50 }, auffuellen: 50 });
     if (ak === 'zeigen') { A.sitzung.gezeigt = true; return zeige(); }
@@ -540,6 +583,7 @@
   }
   async function init() {
     document.addEventListener('click', (e) => { klick(e).catch(fehlerAnzeigen); });
+    document.addEventListener('toggle', (e) => { const det = e.target; if (det?.classList?.contains('term-gruppe')) { A.termAuf ??= new Set(); det.open ? A.termAuf.add(det.dataset.gruppe) : A.termAuf.delete(det.dataset.gruppe); } }, true);
     window.addEventListener('hashchange', zeige);
     baerSchluessel = PFA.baer.tageszeit(new Date()) + new Date().getMonth();
     setInterval(aktualisiereBaer, 60000);

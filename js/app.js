@@ -149,7 +149,7 @@
     }).join('');
     const ohne = t.datensaetze.filter((id) => !A.ix.abschnittVon.has(id));
     return `${banner()}<a class="zurueck" href="#/themen">‹ Themen</a><h1>${h(t.bezeichnung)}</h1>
-      ${t.status === 'aktiv' ? balken(t.zahlen) + `<p class="klein">${t.zahlen.gefestigt} gefestigt · ${t.zahlen.aufbau} im Aufbau · ${t.zahlen.angeschaut} angeschaut · ${t.zahlen.offen} offen</p>` : `<p class="vorb">🛠 ${T.inVorbereitung}</p>`}
+      ${(K.ohneFortschritt ?? []).includes(t.nr) ? '<p class="klein">🎯 Nur zum Anschauen und Üben – das zählt nicht zu deinem Fortschritt.</p>' : t.status === 'aktiv' ? balken(t.zahlen) + `<p class="klein">${t.zahlen.gefestigt} gefestigt · ${t.zahlen.aufbau} im Aufbau · ${t.zahlen.angeschaut} angeschaut · ${t.zahlen.offen} offen</p>` : `<p class="vorb">🛠 ${T.inVorbereitung}</p>`}
       ${t.abfragbar.length ? `<button class="haupt" data-aktion="thema-lernen" data-thema="${t.schluessel}">Dieses Thema lernen und auffrischen</button>` : ''}
       ${e ? `<div class="umschalter" role="tablist"><a role="tab" aria-selected="${teil === 'theorie'}" href="#/thema/${t.schluessel}/theorie">Theorie</a><a role="tab" aria-selected="${teil === 'praxis'}" href="#/thema/${t.schluessel}/praxis">Praxis</a></div>
         ${e.entwurf ? '<p class="klein">Gliederung: Entwurf</p>' : ''}<div class="liste">${abschnitte || '<p class="unter">Hier gibt es noch keine Abschnitte.</p>'}</div>` : '<p class="unter">Für dieses Thema gibt es noch keine Lerneinheit.</p>'}
@@ -210,10 +210,12 @@
     let arznei = null;
     for (const [aid, a] of A.ix.abschnitte) if (!arznei && (a.inhalte ?? []).some((x) => { const d = A.ix.nachId.get(x); return d?.typ === 'lernabschnitt' && d.inhalt?.tabelle && /arzneimittel/i.test(d.inhalt?.titel ?? ''); })) arznei = aid;
     const term = th.find((t) => t.nr === 'terminologie');
+    const wk = th.find((t) => t.nr === 'waermekaelte');
     const kachel = (href, sym, titel, text) => `<a class="karte grund-kachel" href="${href}"><span class="grund-sym" aria-hidden="true">${sym}</span><span><b>${h(titel)}</b><br><span class="klein">${h(text)}</span></span></a>`;
     return `${banner()}<h1>Grundlagen</h1><p class="unter">Das brauchst du in jedem Thema.</p><div class="grund-liste">
       ${kompetenz ? kachel(`#/thema/${kompetenz.schluessel}/theorie`, '⚖️', 'Wer darf was?', 'PA · PFA · DGKP · ärztliche Anordnung – Tabelle und Quiz') : ''}
       ${arznei ? kachel(`#/abschnitt/${arznei}`, '💊', 'Arzneimittel', 'Übersicht der Arzneimittelgruppen') : ''}
+      ${wk ? kachel(`#/thema/${wk.schluessel}/theorie`, '🔥', 'Wärme und Kälte', 'Kirschkernsackerl, Rotlicht, Kälte, Topfenwickel – zum Anschauen und Üben, ohne Fortschritt') : ''}
       ${term ? kachel('#/terminologie', '🔤', 'Terminologie', `${term.abfragbar.length} Fachbegriffe zum Auf- und Zuklappen`) : '<p class="unter">Terminologie: kommt mit dem nächsten Inhaltspaket.</p>'}
       </div>`;
   }
@@ -293,7 +295,7 @@
       }
     } else if (!S.gezeigt) unten = `<button class="haupt" data-aktion="zeigen">Antwort zeigen</button>`;
     else unten = `<div class="antwort">${d.status === 'ergaenzung' ? '<span class="chip chip-ergaenzung">🟣 deine Ergänzung – noch ohne Unterlage</span>' : ''}${A.bearb?.has(d.id) ? '<span class="chip chip-eigen">✍️ deine Fassung</span>' : ''}<p>${h(hinten ?? '')}</p></div><div class="reihe">${quellenKnopf(d)}${bearbKnoepfe(d)}</div>${noten([1, 2, 3, 4])}`;
-    return `<div class="lernen"><div class="lernen-kopf"><span class="klein">${S.i + 1} von ${S.karten.length}</span>${speicherChip()}<button class="leise" data-aktion="pause">Pause</button></div>
+    return `<div class="lernen"><div class="lernen-kopf"><span class="klein">${S.i + 1} von ${S.karten.length}</span>${(K.ohneFortschritt ?? []).includes(A.ix.themaVon.get(S.karten[S.i]?.id)?.nr) ? '<span class="speicher-chip" role="status">🎯 ohne Fortschritt</span>' : speicherChip()}<button class="leise" data-aktion="pause">Pause</button></div>
       <p class="grund">${h(grund.text)}</p>${banner()}
       <div class="lernkarte"><p class="frage gross">${h(vorne)}</p>${unten}</div></div>`;
   }
@@ -307,6 +309,11 @@
     const S = A.sitzung, { id } = S.karten[S.i];
     const jetzt = new Date();
     const thema = A.ix.themaVon.get(id);
+    if ((PFA.KONFIG.ohneFortschritt ?? []).includes(thema?.nr)) {
+      // Üben ohne Fortschritt: nichts speichern (kein Lernstand, kein Protokoll, kein Lerntag, keine Meilensteine); nur die Runde läuft weiter.
+      if (note === 1) S.karten = PFA.sitzung.haengeNochmalAn(S.karten, id);
+      return;
+    }
     const alt = A.lernMap.get(id) ?? PFA.lernstand.leer(id, await PFA.fsrs.neueKarte(jetzt), jetzt);
     const stufeVorher = PFA.fortschritt.stufe(alt, true);
     const r = await PFA.fsrs.bewerte(alt.fsrs, note, jetzt, thema?.pruefDatum);
@@ -341,7 +348,7 @@
     const zeigeFeier = m && feiern !== 'aus';
     return `<div class="ende ${zeigeFeier && feiern === 'an' ? 'feiern' : ''}"><span class="baer-platz" data-aktion="baer">${PFA.baer.svg(PFA.meilensteine.baerStufe(A.erreicht), { groesse: 150, interaktiv: true })}</span>
       <h1>${h(T.sitzungsende(S.erledigt))}</h1>${zeigeFeier ? `<p class="feier">${h(T.meilenstein(m.titel))}</p>` : ''}
-      <p class="klein speicher-ende">✓ ${h(T.endeGespeichert)}</p><div class="reihe">${S.opt?.herkunft === 'abschnitt' ? `<button data-aktion="nachschlag">Abschnitt nochmal üben</button><a class="knopf" href="#/abschnitt/${h(S.opt.abschnitt)}">Zurück zum Abschnitt</a>` : S.opt?.herkunft === 'thema' ? `<button data-aktion="nachschlag">Noch ${K.sitzung.nachschlag} Karten aus diesem Thema</button><a class="knopf" href="#/thema/${h(S.opt.nurThema)}">Zurück zum Thema</a>` : `<button data-aktion="nachschlag">Noch ${K.sitzung.nachschlag} Karten</button>`}<a class="knopf haupt-klein" href="#/start">Zur Startseite</a></div></div>`;
+      <p class="klein speicher-ende">${S.karten?.[0] && (K.ohneFortschritt ?? []).includes(A.ix.themaVon.get(S.karten[0].id)?.nr) ? '🎯 Nur geübt – das zählt nicht zu deinem Fortschritt.' : '✓ ' + h(T.endeGespeichert)}</p><div class="reihe">${S.opt?.herkunft === 'abschnitt' ? `<button data-aktion="nachschlag">Abschnitt nochmal üben</button><a class="knopf" href="#/abschnitt/${h(S.opt.abschnitt)}">Zurück zum Abschnitt</a>` : S.opt?.herkunft === 'thema' ? `<button data-aktion="nachschlag">Noch ${K.sitzung.nachschlag} Karten aus diesem Thema</button><a class="knopf" href="#/thema/${h(S.opt.nurThema)}">Zurück zum Thema</a>` : `<button data-aktion="nachschlag">Noch ${K.sitzung.nachschlag} Karten</button>`}<a class="knopf haupt-klein" href="#/start">Zur Startseite</a></div></div>`;
   }
 
   // ------------------------------------------------------------ Fall üben (geplant – E4/E5)
@@ -523,7 +530,7 @@
     if (ak === 'term-alle') { const auf = el.dataset.auf === '1'; A.termAuf = new Set();
       for (const det of document.querySelectorAll('details.term-gruppe')) { det.open = auf; if (auf) A.termAuf.add(det.dataset.gruppe); } return; }
     if (ak === 'thema-lernen') return starteSitzung({ herkunft: 'thema', nurThema: el.dataset.thema, auffuellen: K.sitzung.nachschlag });
-    if (ak === 'abschnitt-lernen') return starteSitzung({ herkunft: 'abschnitt', abschnitt: el.dataset.abschnitt, nurIds: new Set(A.ix.abschnitte.get(el.dataset.abschnitt)?.inhalte ?? []), grenzen: { neu: 50, wiederholungen: 50 }, auffuellen: 50 });
+    if (ak === 'abschnitt-lernen') return starteSitzung({ herkunft: 'abschnitt', abschnitt: el.dataset.abschnitt, nurThema: (() => { const t = A.ix.themaVon.get((A.ix.abschnitte.get(el.dataset.abschnitt)?.inhalte ?? [])[0]); return t && (K.nurGezielt ?? []).includes(t.nr) ? t.schluessel : null; })(), nurIds: new Set(A.ix.abschnitte.get(el.dataset.abschnitt)?.inhalte ?? []), grenzen: { neu: 50, wiederholungen: 50 }, auffuellen: 50 });
     if (ak === 'zeigen') { A.sitzung.gezeigt = true; return zeige(); }
     if (ak === 'option') {
       const S = A.sitzung, d = A.ix.nachId.get(S.karten[S.i].id);

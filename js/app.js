@@ -3,6 +3,12 @@
   const T = PFA.TEXTE, K = PFA.KONFIG;
   const h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const $ = (sel) => document.querySelector(sel);
+  // Anzeige von Inhaltstexten: **fett** wird fett statt Sternchen (gemeldet 13.12.2026), Zeilenumbrüche bleiben.
+  const md = (s) => h(s).replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+  const titelText = (s) => (K.titelErsatz ?? []).reduce((x, [a, b]) => x.replace(a, b), String(s ?? ''));
+  const ERG_TEXT = 'deine Ergänzung – noch ohne Unterlage';
+  // Nur der Punkt; die Erklärung erscheint beim Antippen und verschwindet beim zweiten Tippen.
+  const ergPunkt = () => `<button class="info-punkt" data-aktion="info" aria-expanded="false" aria-label="${ERG_TEXT}">🟣<span class="info-text" hidden> ${ERG_TEXT}</span></button>`;
   const QUELLENART = { offizielle_vorgabe: '📘 Offizielle Vorgabe', unterricht: '📙 Unterricht', lehreruebung: '📗 Lehrerübung', fruehere_pruefung: '📕 Frühere Prüfung', rechtsquelle: '⚖️ Rechtsquelle', eigene_ki_unterstuetzt: '📓 Eigene Unterlage (KI-unterstützt)' };
   const STATUS = { belegt: '✅ Quellenbelegt', unklar: '🟠 Unklar', 'ki-erstellt': '🟣 KI-erstellt', ergaenzung: '🟣 Deine Ergänzung (ohne Unterlage)' };
   const UNKLAR = { widerspruechlich: 'widersprüchlich', unlesbar: 'unlesbar', unvollstaendig: 'unvollständig' };
@@ -88,17 +94,17 @@
   const legende = () => `<div class="legende"><span><i class="s-gefestigt"></i>gefestigt</span><span><i class="s-aufbau"></i>im Aufbau</span><span><i class="s-angeschaut"></i>angeschaut</span><span><i class="s-offen"></i>offen</span></div>`;
 
   function themaKachel(t) {
-    if (t.status === 'in_vorbereitung') return `<a class="kachel leise" href="#/thema/${t.schluessel}"><span class="nr">${h(t.nr)}</span><span class="titel">${h(t.bezeichnung)}</span><span class="vorb">🛠 ${T.inVorbereitung}</span></a>`;
+    if (t.status === 'in_vorbereitung') return `<a class="kachel leise" href="#/thema/${t.schluessel}">${/^\d+$/.test(t.nr) ? `<span class="nr">${h(t.nr)}</span>` : ''}<span class="titel">${h(t.bezeichnung)}</span><span class="vorb">🛠 ${T.inVorbereitung}</span></a>`;
     const z = t.zahlen;
     const geplant = t.geplant ? `${z.gesamt} von ca. ${t.geplant} Lerninhalten aufbereitet` : `${z.gesamt} Lerninhalte`;
-    return `<a class="kachel" href="#/thema/${t.schluessel}"><span class="nr">${h(t.nr)}</span><span class="titel">${h(t.bezeichnung)}</span>${balken(z)}<span class="klein">${z.gefestigt} gefestigt · ${geplant}</span></a>`;
+    return `<a class="kachel" href="#/thema/${t.schluessel}">${/^\d+$/.test(t.nr) ? `<span class="nr">${h(t.nr)}</span>` : ''}<span class="titel">${h(t.bezeichnung)}</span>${balken(z)}<span class="klein">${z.gefestigt} gefestigt · ${geplant}</span></a>`;
   }
 
   const banner = () => A.paket.platzhalter ? `<div class="banner">🧪 ${T.platzhalterBanner}</div>` : '';
 
   // ------------------------------------------------------------ Ansichten
   function start() {
-    const th = themen().filter((t) => t.pruefung === K.hauptpruefung);
+    const th = themen().filter((t) => t.pruefung === K.hauptpruefung && !K.nurGrundlagen.includes(t.nr));
     const s = PFA.sitzung.stelleZusammen({ ix: A.ix, lernMap: A.lernMap, jetzt: new Date(), grenzen: sitzungsGrenzen() });
     const stufe = PFA.meilensteine.baerStufe(A.erreicht);
     const aktiv = th.filter((t) => t.status === 'aktiv').sort((a, b) => (b.begonnen - a.begonnen)).slice(0, 3);
@@ -119,19 +125,26 @@
         <div><b>${gefJemals}</b><span>gefestigt</span></div><div><b>${A.faelle}</b><span>Fälle geübt</span></div><div><b>${A.lerntage}</b><span>Lerntage</span></div></div></section></div>
       <div><section><h2>Deine Themen</h2>
         ${aktiv.length ? aktiv.map(themaKachel).join('') : '<p class="unter">Noch kein Thema mit Inhalten.</p>'}
-        <a class="link" href="#/themen">Alle ${th.length} Themen ansehen</a>${legende()}</section></div></div>`;
+        <a class="link" href="#/themen">Alle Themen ansehen</a>${legende()}</section></div></div>`;
   }
 
+  const istPt2Thema = (t) => t.pruefung === K.hauptpruefung && !K.nurGrundlagen.includes(t.nr) && !K.medEigene.includes(t.nr);
+  function medKachel(b, th) {
+    const t = b.thema && th.find((x) => x.schluessel === b.thema);
+    if (!t || t.status !== 'aktiv') return `<div class="kachel leise"><span class="titel">${h(b.titel)}</span><span class="vorb">🛠 ${T.inVorbereitung}</span></div>`;
+    const wo = K.medEigene.includes(t.nr) ? 'med. PT 2 – Praxis' : `PT-2-Thema ${t.nr}`;
+    return `<a class="kachel" href="#/thema/${t.schluessel}"><span class="titel">${h(b.titel)}</span><span class="klein">${b.teil ? 'Ein Teil davon steckt' : 'Steckt'} in ${h(wo)}${b.teil ? ' · Rest in Vorbereitung' : ''}</span></a>`;
+  }
   function themenAnsicht() {
     const th = themen();
-    const pt2 = th.filter((t) => t.pruefung === K.hauptpruefung && !(K.nurGezielt ?? []).includes(t.nr));
-    const g = PFA.fortschritt.gesamt(th.filter((t) => !(K.nurGezielt ?? []).includes(t.nr)), K.hauptpruefung);
-    const med = th.filter((t) => t.pruefung !== K.hauptpruefung && t.status === 'aktiv');
+    const pt2 = th.filter(istPt2Thema);
+    const g = PFA.fortschritt.gesamt(pt2, K.hauptpruefung);
+    const eigene = th.filter((t) => K.medEigene.includes(t.nr) || (t.pruefung !== K.hauptpruefung && t.status === 'aktiv'));
     return `${banner()}<h1>Themen PT 2</h1>
       <p class="gesamt">Gefestigt: <b>${Math.round(g.anteilGefestigt * 100)} %</b> deiner bisherigen Inhalte · <b>${g.themenMitInhalt} von ${g.themenGesamt}</b> Themen in der App</p>
       <p class="klein">${T.fortschrittHinweis}</p>${legende()}
       <div class="raster">${pt2.map(themaKachel).join('')}</div>
-      ${med.length ? `<h2>med. PT 2 (vorläufig, Themen nicht offiziell)</h2><div class="raster">${med.map(themaKachel).join('')}</div>` : '<p class="klein">med. PT 2: Die Themen folgen, sobald die offiziellen Prüfungsthemen vorliegen.</p>'}`;
+      <h2>med. PT 2</h2><div class="raster">${eigene.map(themaKachel).join('')}${K.medBereiche.map((b) => medKachel(b, th)).join('')}</div>`;
   }
 
   function themaAnsicht(schluessel, teil = 'theorie') {
@@ -144,11 +157,11 @@
       const z = PFA.fortschritt.zaehle(ids.filter((id) => t.abfragbar.includes(id)), A.lernMap, () => A.gelesen.has(a.id));
       const luecken = (a.luecken ?? []).length;
       const offen = (a.luecken ?? []).filter((l) => l.offener_punkt).length;
-      return `<a class="zeile" href="#/abschnitt/${a.id}"><span class="titel">${A.gelesen.has(a.id) ? '✔︎ ' : ''}${h(a.titel)}</span>
+      return `<a class="zeile" href="#/abschnitt/${a.id}"><span class="titel">${A.gelesen.has(a.id) ? '✔︎ ' : ''}${h(titelText(a.titel))}</span>
         <span class="klein">${ids.length ? `${ids.length} Inhalte` : 'noch keine Inhalte'}${luecken ? ` · ${luecken} Lücke${luecken > 1 ? 'n' : ''}` : ''}${offen ? ` · 🟡 ${offen}` : ''}</span>${balken(z)}</a>`;
     }).join('');
     const ohne = t.datensaetze.filter((id) => !A.ix.abschnittVon.has(id));
-    return `${banner()}<a class="zurueck" href="#/themen">‹ Themen</a><h1>${h(t.bezeichnung)}</h1>
+    return `${banner()}<a class="zurueck" href="#/${K.nurGrundlagen.includes(t.nr) ? 'grundlagen">‹ Grundlagen' : 'themen">‹ Themen'}</a><h1>${h(t.bezeichnung)}</h1>
       ${(K.ohneFortschritt ?? []).includes(t.nr) ? '<p class="klein">🎯 Nur zum Anschauen und Üben – das zählt nicht zu deinem Fortschritt.</p>' : t.status === 'aktiv' ? balken(t.zahlen) + `<p class="klein">${t.zahlen.gefestigt} gefestigt · ${t.zahlen.aufbau} im Aufbau · ${t.zahlen.angeschaut} angeschaut · ${t.zahlen.offen} offen</p>` : `<p class="vorb">🛠 ${T.inVorbereitung}</p>`}
       ${t.abfragbar.length ? `<button class="haupt" data-aktion="thema-lernen" data-thema="${t.schluessel}">Dieses Thema lernen und auffrischen</button>` : ''}
       ${e ? `<div class="umschalter" role="tablist"><a role="tab" aria-selected="${teil === 'theorie'}" href="#/thema/${t.schluessel}/theorie">Theorie</a><a role="tab" aria-selected="${teil === 'praxis'}" href="#/thema/${t.schluessel}/praxis">Praxis</a></div>
@@ -160,31 +173,31 @@
   const anzeige = (d) => PFA.bearbeitung.inhalt(d, A.bearb?.get(d.id));
   function bearbKnoepfe(d) {
     if (!PFA.bearbeitung.bearbeitbar(d)) return '';
-    return `<div class="bearb-reihe"><button class="bearb-knopf" data-aktion="bearbeiten" data-id="${h(d.id)}">✏️ Bearbeiten</button>${A.bearb?.has(d.id) ? `<button class="leise bearb-knopf" data-aktion="bearb-original" data-id="${h(d.id)}">↩︎ Original wiederherstellen</button>` : ''}</div>`;
+    return `<div class="bearb-reihe"><button class="bearb-knopf" data-aktion="bearbeiten" data-id="${h(d.id)}">✏️ Bearbeiten</button></div>`;
   }
   function quellenKnopf(d) { return (d.quellen ?? []).length ? `<button class="quelle-knopf" data-aktion="quelle" data-id="${h(d.id)}">Quelle</button>` : ''; }
   function statusChip(d) {
     let s = STATUS[d.status] ?? d.status;
     // früher „✏️“ für umformuliert – sah aus wie der Bearbeiten-Stift und reagierte nicht (gemeldet 03.12.2026); Hinweis steht unter „Quelle“
     if (d.status === 'unklar' && d.unklar_grund) s += ` (${UNKLAR[d.unklar_grund] ?? d.unklar_grund})`;
-    return `<span class="chip chip-${h(d.status)}">${h(s)}</span>${A.korrigiert.has(d.id) ? '<span class="chip">✨ korrigiert – einmal neu ansehen</span>' : ''}${d.ueberschneidung_teil1 ? '<span class="chip">auch in PT 1</span>' : ''}${d.ueberarbeitung || A.bearb?.has(d.id) ? '<span class="chip chip-eigen">✍️ persönlich überarbeitet</span>' : ''}`;
+    return `${d.status === 'ergaenzung' ? ergPunkt() : `<span class="chip chip-${h(d.status)}">${h(s)}</span>`}${A.korrigiert.has(d.id) ? '<span class="chip">✨ korrigiert – einmal neu ansehen</span>' : ''}${d.ueberschneidung_teil1 ? '<span class="chip">auch in PT 1</span>' : ''}${d.ueberarbeitung || A.bearb?.has(d.id) ? '<span class="eigen-zeichen" title="persönlich überarbeitet" aria-label="persönlich überarbeitet">✍️</span>' : ''}`;
   }
 
   // Tabelle in einem Lernabschnitt (inhalt.tabelle = { spalten: [...], zeilen: [[...], ...] }); breite Tabellen scrollen seitlich.
   function tabelle(t) {
     if (!t || !Array.isArray(t.zeilen) || !t.zeilen.length) return '';
-    const kopf = Array.isArray(t.spalten) && t.spalten.length ? `<thead><tr>${t.spalten.map((x) => `<th>${h(x)}</th>`).join('')}</tr></thead>` : '';
-    return `<div class="tabelle-rahmen"><table class="lern-tabelle">${kopf}<tbody>${t.zeilen.map((z) => `<tr>${(Array.isArray(z) ? z : [z]).map((x, k) => k === 0 ? `<th scope="row">${h(x)}</th>` : `<td>${h(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    const kopf = Array.isArray(t.spalten) && t.spalten.length ? `<thead><tr>${t.spalten.map((x) => `<th>${md(titelText(x))}</th>`).join('')}</tr></thead>` : '';
+    return `<div class="tabelle-rahmen"><table class="lern-tabelle">${kopf}<tbody>${t.zeilen.map((z) => `<tr>${(Array.isArray(z) ? z : [z]).map((x, k) => k === 0 ? `<th scope="row">${md(x)}</th>` : `<td>${md(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
 
   function block(d) {
     if (!d) return '';
     const i = anzeige(d);
     let kern = '';
-    if (d.typ === 'lernabschnitt') kern = `${i.titel ? `<h3 class="la-titel">${h(i.titel)}</h3>` : ''}${i.text ? `<p>${h(i.text)}</p>` : ''}${tabelle(i.tabelle)}`;
-    else if (d.typ === 'karte') kern = `<p class="frage">${h(i.vorderseite)}</p><p>${h(i.rueckseite)}</p>`;
-    else if (d.typ === 'begriff') kern = `<p class="frage">${h(i.begriff)}</p><p>${h(i.erklaerung)}</p>`;
-    else if (d.typ === 'frage') kern = `<p class="frage">${h(i.frage)}</p>${Array.isArray(i.optionen) ? `<ul>${i.optionen.map((o, k) => `<li>${k === i.richtig ? '✔︎ ' : ''}${h(o)}</li>`).join('')}</ul>` : ''}`;
+    if (d.typ === 'lernabschnitt') kern = `${i.titel ? `<h3 class="la-titel">${h(titelText(i.titel))}</h3>` : ''}${i.text ? `<p>${md(i.text)}</p>` : ''}${tabelle(i.tabelle)}`;
+    else if (d.typ === 'karte') kern = `<p class="frage">${md(i.vorderseite)}</p><p>${md(i.rueckseite)}</p>`;
+    else if (d.typ === 'begriff') kern = `<p class="frage">${md(i.begriff)}</p><p>${md(i.erklaerung)}</p>`;
+    else if (d.typ === 'frage') kern = `<p class="frage">${md(i.frage)}</p>${Array.isArray(i.optionen) ? `<ul>${i.optionen.map((o, k) => `<li>${k === i.richtig ? '✔︎ ' : ''}${h(o)}</li>`).join('')}</ul>` : ''}`;
     else if (d.typ === 'praxismassnahme') kern = `<p class="frage">${h(i.name)}</p>${['vorbereitung', 'durchfuehrung', 'nachbereitung', 'dokumentation'].map((t) => `<h4>${{ vorbereitung: 'Vorbereitung', durchfuehrung: 'Durchführung', nachbereitung: 'Nachbereitung', dokumentation: 'Dokumentation' }[t]}</h4><ol>${(i[t] ?? []).map((s) => `<li>${h(s.text)}</li>`).join('')}</ol>`).join('')}`;
     else kern = `<p>${h(JSON.stringify(i))}</p>`;
     const widerspruch = d.status === 'unklar' && d.unklar_grund === 'widerspruechlich'
@@ -215,7 +228,7 @@
     return `${banner()}<h1>Grundlagen</h1><p class="unter">Das brauchst du in jedem Thema.</p><div class="grund-liste">
       ${kompetenz ? kachel(`#/thema/${kompetenz.schluessel}/theorie`, '⚖️', 'Wer darf was?', 'PA · PFA · DGKP · ärztliche Anordnung – Tabelle und Quiz') : ''}
       ${arznei ? kachel(`#/abschnitt/${arznei}`, '💊', 'Arzneimittel', 'Übersicht der Arzneimittelgruppen') : ''}
-      ${wk ? kachel(`#/thema/${wk.schluessel}/theorie`, '🔥', 'Wärme und Kälte', 'Kirschkernsackerl, Rotlicht, Kälte, Topfenwickel – zum Anschauen und Üben, ohne Fortschritt') : ''}
+      ${wk ? kachel(`#/thema/${wk.schluessel}/theorie`, '🔥', wk.bezeichnung, 'Kirschkernsackerl, Rotlicht, Kälte, Topfenwickel – zum Anschauen und Üben, ohne Fortschritt') : ''}
       ${term ? kachel('#/terminologie', '🔤', 'Terminologie', `${term.abfragbar.length} Fachbegriffe zum Auf- und Zuklappen`) : '<p class="unter">Terminologie: kommt mit dem nächsten Inhaltspaket.</p>'}
       </div>`;
   }
@@ -224,7 +237,7 @@
     if (!t || !t.einheit) return `${banner()}<a class="zurueck" href="#/grundlagen">‹ Grundlagen</a><h1>Terminologie</h1><p class="unter">Kommt mit dem nächsten Inhaltspaket.</p>`;
     const modus = A.termModus ?? 'alles';
     const zelle = (text, verdeckt, id, seite) => verdeckt && !A.termOffen?.has(`${id}:${seite}`)
-      ? `<td><button class="verdeckt" data-aktion="term-zeigen" data-id="${h(id)}" data-seite="${seite}">antippen</button></td>` : `<td>${h(text)}</td>`;
+      ? `<td><button class="verdeckt" data-aktion="term-zeigen" data-id="${h(id)}" data-seite="${seite}">antippen</button></td>` : `<td>${md(text)}</td>`;
     const gruppen = (t.einheit.teile?.theorie ?? []).map((a) => {
       const zeilen = (a.inhalte ?? []).map((id) => A.ix.nachId.get(id)).filter(Boolean).map((d) => { const i = anzeige(d);
         return `<tr>${zelle(i.begriff, modus === 'fach', d.id, 'f')}${zelle(i.erklaerung, modus === 'deutsch', d.id, 'd')}</tr>`; }).join('');
@@ -247,7 +260,7 @@
     const t = A.ix.themen.find((x) => x.schluessel === a.thema);
     const abfragbar = ids.filter((x) => t?.abfragbar.includes(x));
     return `${banner()}<a class="zurueck" href="#/thema/${a.thema}/${a.teil}">‹ ${h(t?.bezeichnung ?? 'Thema')}</a>
-      <p class="klein">${a.teil === 'praxis' ? 'Praxis' : 'Theorie'}</p><h1>${h(a.titel)}</h1>
+      <p class="klein">${a.teil === 'praxis' ? 'Praxis' : 'Theorie'}</p><h1>${h(titelText(a.titel))}</h1>
       ${ids.map((x) => block(A.ix.nachId.get(x))).join('') || '<p class="unter">Hier stehen noch keine Inhalte.</p>'}
       ${(a.luecken ?? []).map(luecke).join('')}
       ${abfragbar.length ? `<button class="haupt" data-aktion="abschnitt-lernen" data-abschnitt="${h(a.id)}">Karten zu diesem Abschnitt üben (${abfragbar.length})</button>` : ''}`;
@@ -294,10 +307,10 @@
           ${richtig ? `<p class="unter">Richtig. Wie sicher warst du?</p>${noten([2, 3, 4])}` : `<p class="unter">${T.nachFalsch}</p><button class="haupt" data-aktion="weiter">Weiter</button>`}${quellenKnopf(d)}`;
       }
     } else if (!S.gezeigt) unten = `<button class="haupt" data-aktion="zeigen">Antwort zeigen</button>`;
-    else unten = `<div class="antwort">${d.status === 'ergaenzung' ? '<span class="chip chip-ergaenzung">🟣 deine Ergänzung – noch ohne Unterlage</span>' : ''}${A.bearb?.has(d.id) ? '<span class="chip chip-eigen">✍️ deine Fassung</span>' : ''}<p>${h(hinten ?? '')}</p></div><div class="reihe">${quellenKnopf(d)}${bearbKnoepfe(d)}</div>${noten([1, 2, 3, 4])}`;
+    else unten = `<div class="antwort">${d.status === 'ergaenzung' ? ergPunkt() : ''}${A.bearb?.has(d.id) ? '<span class="eigen-zeichen" title="deine Fassung" aria-label="deine Fassung">✍️</span>' : ''}<p>${md(hinten ?? '')}</p></div><div class="reihe">${quellenKnopf(d)}${bearbKnoepfe(d)}</div>${noten([1, 2, 3, 4])}`;
     return `<div class="lernen"><div class="lernen-kopf"><span class="klein">${S.i + 1} von ${S.karten.length}</span>${(K.ohneFortschritt ?? []).includes(A.ix.themaVon.get(S.karten[S.i]?.id)?.nr) ? '<span class="speicher-chip" role="status">🎯 ohne Fortschritt</span>' : speicherChip()}<button class="leise" data-aktion="pause">Pause</button></div>
       <p class="grund">${h(grund.text)}</p>${banner()}
-      <div class="lernkarte"><p class="frage gross">${h(vorne)}</p>${unten}</div></div>`;
+      <div class="lernkarte"><p class="frage gross">${md(vorne)}</p>${unten}</div></div>`;
   }
 
   function noten(welche) {
@@ -444,7 +457,7 @@
   function eigeneFassungInfo(d) {
     const b = A.bearb?.get(d.id);
     if (!b) return '';
-    return `<p class="klein">✍️ <b>Persönlich überarbeitet</b> am ${h(new Date(b.datum).toLocaleDateString('de-AT'))} (in der App). Ursprüngliche Antwort: „${h((d.inhalt ?? {})[b.feld])}“</p>
+    return `<p class="klein">✍️ <b>Persönlich überarbeitet</b> am ${h(new Date(b.datum).toLocaleDateString('de-AT'))} (in der App). Ursprüngliche Antwort: „${md((d.inhalt ?? {})[b.feld])}“</p>
       ${PFA.bearbeitung.paketGeaendert(d, b) ? '<p class="klein">🆕 Die ursprüngliche Antwort wurde inzwischen neu geliefert. Mit „Original wiederherstellen“ siehst du die neue Fassung.</p>' : ''}
       <p class="klein">Die Quelle bezieht sich auf die ursprüngliche Antwort.</p>`;
   }
@@ -452,23 +465,23 @@
   // ------------------------------------------------------------ Bearbeiten (Blatt)
   function zeigeBearbeiten(id) {
     const d = A.ix.nachId.get(id); if (!PFA.bearbeitung.bearbeitbar(d)) return;
-    const text = anzeige(d)[PFA.bearbeitung.feld(d)] ?? '';
+    const text = PFA.bearbeitung.ohneSterne(anzeige(d)[PFA.bearbeitung.feld(d)] ?? '');
     const frage = d.inhalt?.vorderseite ?? d.inhalt?.begriff ?? '';
     $('#blatt').innerHTML = `<div class="blatt-hinten" data-aktion="blatt-zu"></div><div class="blatt" role="dialog" aria-label="Antwort bearbeiten">
       <div class="reihe zwischen"><h2>✏️ Antwort bearbeiten</h2><button class="leise" data-aktion="blatt-zu">Abbrechen</button></div>
-      ${frage ? `<p class="frage">${h(frage)}</p>` : ''}
+      ${frage ? `<p class="frage">${md(frage)}</p>` : ''}
       <label class="klein" for="bearb-text">Deine Fassung:</label>
       <textarea id="bearb-text" rows="7">${h(text)}</textarea>
       <p class="klein" id="bearb-hinweis">Wird sofort auf dem Tablet gespeichert. Dein Lernfortschritt bei dieser Karte bleibt gleich. Das Original bleibt aufgehoben.</p>
       <div class="reihe"><button class="haupt" data-aktion="bearb-speichern" data-id="${h(d.id)}">Speichern</button>
-      ${A.bearb?.has(d.id) ? `<button class="leise" data-aktion="bearb-original" data-id="${h(d.id)}">↩︎ Original wiederherstellen</button>` : ''}</div></div>`;
+      ${A.bearb?.has(d.id) ? `<button class="original-link" data-aktion="bearb-original" data-id="${h(d.id)}">↩︎ Original wiederherstellen</button>` : ''}</div></div>`;
     $('#bearb-text')?.focus();
   }
   function zeigeOriginalFrage(id) {
     const d = A.ix.nachId.get(id); const b = A.bearb?.get(id); if (!d || !b) return;
     $('#blatt').innerHTML = `<div class="blatt-hinten" data-aktion="blatt-zu"></div><div class="blatt" role="dialog" aria-label="Original wiederherstellen">
       <h2>↩︎ Original wiederherstellen?</h2>
-      <p>Dann steht wieder die ursprüngliche Antwort da:</p><blockquote>„${h((d.inhalt ?? {})[b.feld])}“</blockquote>
+      <p>Dann steht wieder die ursprüngliche Antwort da:</p><blockquote>„${md((d.inhalt ?? {})[b.feld])}“</blockquote>
       <p class="klein">Deine Fassung wird dabei entfernt. Dein Lernfortschritt bleibt gleich.</p>
       <div class="reihe"><button class="haupt" data-aktion="bearb-original-ja" data-id="${h(id)}">Ja, zurücksetzen</button><button class="leise" data-aktion="blatt-zu">Nein, behalten</button></div></div>`;
   }
@@ -498,7 +511,7 @@
     const inhalt = { start, themen: themenAnsicht, thema: () => themaAnsicht(a, b), abschnitt: () => abschnittAnsicht(a), lernen: lernAnsicht, fall: fallAnsicht, mehr: mehrAnsicht, grundlagen: grundlagenAnsicht, terminologie: terminologieAnsicht }[seite] ?? start;
     $('#inhalt').innerHTML = inhalt();
     document.body.dataset.seite = seite;
-    for (const n of document.querySelectorAll('#nav a')) n.setAttribute('aria-current', String(n.dataset.seite === (seite === 'thema' || seite === 'abschnitt' ? 'themen' : seite === 'terminologie' ? 'grundlagen' : seite)));
+    for (const n of document.querySelectorAll('#nav a')) n.setAttribute('aria-current', String(n.dataset.seite === ((seite === 'thema' && K.nurGrundlagen.includes(a?.replace(/^[^-]+-/, ''))) ? 'grundlagen' : seite === 'thema' || seite === 'abschnitt' ? 'themen' : seite === 'terminologie' ? 'grundlagen' : seite)));
     // „Durchgearbeitet“ zählt nur bei Abschnitten mit Inhalten (leere Gerüst-Abschnitte lösen keinen Meilenstein aus)
     if (seite === 'abschnitt' && a && !A.gelesen.has(a) && (A.ix.abschnitte.get(a)?.inhalte ?? []).some((x) => A.ix.nachId.has(x))) markiereGelesen(a);
     if (seite !== 'lernen') window.scrollTo(0, 0);
@@ -520,6 +533,7 @@
     if (!el) return;
     const ak = el.dataset.aktion;
     if (ak === 'baer') return PFA.baer.reagiere(el);
+    if (ak === 'info') { const x = el.querySelector('.info-text'); x.hidden = !x.hidden; el.setAttribute('aria-expanded', String(!x.hidden)); return; }
     if (ak === 'weiterlernen') return starteSitzung({ herkunft: 'weiterlernen' });
     if (ak === 'term-modus') { e.preventDefault(); A.termModus = el.dataset.modus; A.termOffen = new Set(); return zeige(); }
     if (ak === 'term-zeigen') { // ohne Neuaufbau aufdecken (Bildschirm springt nicht nach oben)

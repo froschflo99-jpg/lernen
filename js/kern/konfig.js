@@ -2,7 +2,26 @@
 // ohne dass gespeicherte Lernstände verloren gehen (sie werden bei jeder Anzeige neu berechnet).
 (function (PFA) {
   PFA.KONFIG = {
-    appVersion: '0.1.8',
+    appVersion: '0.1.9',
+    // 13.12.2026 (Wünsche der Schülerin, Doc 5): Anzeigenamen überschreiben, ohne das Inhaltspaket neu zu bauen
+    themenNamen: { 'PT2-waermekaelte': 'Wärme- und Kälteanwendung' },
+    titelErsatz: [['was nur die DGKP darf', 'Was nur eine DGKP darf']],
+    nurGrundlagen: ['kompetenz', 'terminologie', 'waermekaelte'], // erscheinen nur unter „Grundlagen“
+    medEigene: ['pharmakologie', 'praxis'], // eigene med.-PT-2-Einheiten (im Paket technisch unter PT2 abgelegt)
+    // Bereiche laut med.-PT-2-Themenübersicht (Stand Landkarte 12.12.). thema = dort stecken Inhalte schon drin.
+    medBereiche: [
+      { titel: 'Der medizinische Notfall', thema: 'PT2-02' },
+      { titel: 'Respirationstrakt', thema: 'PT2-03' },
+      { titel: 'ZNS und Sinnesorgane', thema: 'PT2-04', teil: true },
+      { titel: 'Bewegungsapparat' },
+      { titel: 'Haut und chronische Wunden', thema: 'PT2-06' },
+      { titel: 'Körperbildstörungen' },
+      { titel: 'Verdauung und Stoffwechsel', thema: 'PT2-08', teil: true },
+      { titel: 'Niere und Harnwege', thema: 'PT2-09', teil: true },
+      { titel: 'Onkologische Erkrankungen' },
+      { titel: 'Hygiene, Infektion, Chirurgie', thema: 'PT2-praxis', teil: true },
+      { titel: 'Psychische und kognitive Beeinträchtigungen' },
+    ],
     speicherSchema: 2, // Version des IndexedDB-Aufbaus (Migrationen in js/speicher.js)
     sicherungsFormat: 1,
     paketFormate: [2, 3], // unterstützte formatVersion des Inhaltspakets

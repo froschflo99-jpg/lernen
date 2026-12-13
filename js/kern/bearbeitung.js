@@ -29,7 +29,8 @@
   const paketGeaendert = (d, b) => !!(b && d && (d.inhalt ?? {})[b.feld] !== b.basis);
 
   // Ist die Bearbeitung identisch mit dem Original? Dann ist sie überflüssig (wird nicht gespeichert).
-  const gleichWieOriginal = (d, text) => String(text ?? '').trim() === String((d?.inhalt ?? {})[feld(d)] ?? '').trim();
+  const ohneSterne = (s) => String(s ?? '').replace(/\*\*([^*]+?)\*\*/g, '$1').trim();
+  const gleichWieOriginal = (d, text) => ohneSterne(text) === ohneSterne((d?.inhalt ?? {})[feld(d)]);
 
-  PFA.bearbeitung = { FELD, feld, bearbeitbar, erstelle, inhalt, paketGeaendert, gleichWieOriginal };
+  PFA.bearbeitung = { FELD, feld, bearbeitbar, erstelle, inhalt, paketGeaendert, gleichWieOriginal, ohneSterne };
 })(globalThis.PFA = globalThis.PFA || {});

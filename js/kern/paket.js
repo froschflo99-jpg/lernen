@@ -51,7 +51,7 @@
         for (const teil of ['theorie', 'praxis']) for (const a of einheit?.teile?.[teil] ?? []) for (const id of a.inhalte ?? []) if (nachId.has(id) && !geordnet.includes(id)) geordnet.push(id);
         for (const d of daten) if (!geordnet.includes(d.id)) geordnet.push(d.id);
         themen.push({
-          schluessel: s, pruefung, nr, bezeichnung: tb.bezeichnung,
+          schluessel: s, pruefung, nr, bezeichnung: K().themenNamen?.[s] ?? tb.bezeichnung,
           offiziell: info.offiziell_bestaetigt === true, pruefDatum: info.datum ?? null,
           einheit: einheit ?? null, datensaetze: geordnet,
           abfragbar: geordnet.filter((id) => istAbfragbar(nachId.get(id), gesperrt)),

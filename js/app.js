@@ -4,7 +4,9 @@
   const h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const $ = (sel) => document.querySelector(sel);
   // Anzeige von Inhaltstexten: **fett** wird fett statt Sternchen (gemeldet 13.12.2026), Zeilenumbrüche bleiben.
-  const md = (s) => h(s).replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+  const md = (s) => h(s).replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>')
+    // [[id|Text]] = antippbarer Verweis: öffnet ein Fenster darüber, „Schließen“ führt genau an die Stelle zurück.
+    .replace(/\[\[([\w-]+)\|([^\]]+)\]\]/g, (_, id, text) => `<button class="sprung" data-aktion="nachsehen" data-id="${id}">${text} ↗</button>`);
   const titelText = (s) => (K.titelErsatz ?? []).reduce((x, [a, b]) => x.replace(a, b), String(s ?? ''));
   const ERG_TEXT = 'deine Ergänzung – noch ohne Unterlage';
   // Nur der Punkt; die Erklärung erscheint beim Antippen und verschwindet beim zweiten Tippen.
@@ -187,7 +189,7 @@
   function tabelle(t) {
     if (!t || !Array.isArray(t.zeilen) || !t.zeilen.length) return '';
     const kopf = Array.isArray(t.spalten) && t.spalten.length ? `<thead><tr>${t.spalten.map((x) => `<th>${md(titelText(x))}</th>`).join('')}</tr></thead>` : '';
-    return `<div class="tabelle-rahmen"><table class="lern-tabelle">${kopf}<tbody>${t.zeilen.map((z) => `<tr>${(Array.isArray(z) ? z : [z]).map((x, k) => k === 0 ? `<th scope="row">${md(x)}</th>` : `<td>${md(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    return `<div class="tabelle-rahmen"><table class="lern-tabelle">${kopf}<tbody>${t.zeilen.map((z) => z.length === 1 && t.spalten?.length > 1 ? `<tr class="zwischen-zeile"><th colspan="${t.spalten.length}"><span>${md(z[0])}</span></th></tr>` : `<tr>${(Array.isArray(z) ? z : [z]).map((x, k) => k === 0 ? `<th scope="row">${md(x)}</th>` : `<td>${md(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
 
   function block(d) {
@@ -454,6 +456,14 @@
       ${d.ueberarbeitung ? `<p class="klein">✍️ <b>Persönlich überarbeitet</b> am ${h(new Date(d.ueberarbeitung.datum).toLocaleDateString('de-AT'))}. Ursprüngliche Antwort: „${h(Object.values(d.ueberarbeitung.original).join(' · '))}“</p>` : ''}
       ${eigeneFassungInfo(d)}</div>`;
   }
+  function zeigeNachsehen(id) {
+    const d = A.ix.nachId.get(id);
+    if (!d) return;
+    const i = anzeige(d);
+    const kern = d.typ === 'karte' ? `<p class="frage">${md(i.vorderseite)}</p><p>${md(i.rueckseite)}</p>` : `<h3 class="la-titel">${md(i.titel)}</h3>${i.text ? `<p>${md(i.text)}</p>` : ''}${tabelle(i.tabelle)}`;
+    $('#blatt').innerHTML = `<div class="blatt-hinten" data-aktion="blatt-zu"></div><div class="blatt blatt-breit" role="dialog" aria-label="Nachsehen">
+      <div class="reihe zwischen"><h2>Nachsehen</h2><button class="haupt-klein" data-aktion="blatt-zu">‹ Zurück</button></div>${kern}${(d.quellen ?? []).map(quelleBlock).join('')}</div>`;
+  }
   function eigeneFassungInfo(d) {
     const b = A.bearb?.get(d.id);
     if (!b) return '';
@@ -533,6 +543,7 @@
     if (!el) return;
     const ak = el.dataset.aktion;
     if (ak === 'baer') return PFA.baer.reagiere(el);
+    if (ak === 'nachsehen') return zeigeNachsehen(el.dataset.id);
     if (ak === 'info') { const x = el.querySelector('.info-text'); x.hidden = !x.hidden; el.setAttribute('aria-expanded', String(!x.hidden)); return; }
     if (ak === 'weiterlernen') return starteSitzung({ herkunft: 'weiterlernen' });
     if (ak === 'term-modus') { e.preventDefault(); A.termModus = el.dataset.modus; A.termOffen = new Set(); return zeige(); }

@@ -106,7 +106,7 @@
 
   // ------------------------------------------------------------ Ansichten
   function start() {
-    const th = themen().filter((t) => t.pruefung === K.hauptpruefung && !K.nurGrundlagen.includes(t.nr));
+    const th = themen().filter((t) => !K.nurGrundlagen.includes(t.nr));
     const s = PFA.sitzung.stelleZusammen({ ix: A.ix, lernMap: A.lernMap, jetzt: new Date(), grenzen: sitzungsGrenzen() });
     const stufe = PFA.meilensteine.baerStufe(A.erreicht);
     const aktiv = th.filter((t) => t.status === 'aktiv').sort((a, b) => (b.begonnen - a.begonnen)).slice(0, 3);
@@ -116,7 +116,7 @@
     const fortsetzen = offen > 0 ? `<button class="haupt" data-aktion="fortsetzen">${h(T.rundeFortsetzen(offen))}</button>` : '';
     const inhalt = fortsetzen ? fortsetzen + `<p class="unter">Dein Stand ist gespeichert. Du kannst genau dort weitermachen.</p>` : s.karten.length
       ? `<button class="haupt" data-aktion="weiterlernen">Weiterlernen</button><p class="unter">ca. ${s.minuten} Min · ${Math.min(s.bereit, sitzungsGrenzen().wiederholungen)} zum Auffrischen · ${Math.min(s.neuVerfuegbar, sitzungsGrenzen().neu)} neue</p>`
-      : `<p class="unter">Gerade ist nichts zum Wiederholen bereit. Du kannst in den Themen lesen oder einfach Pause machen. 🙂</p><a class="knopf" href="#/themen">Zu den Themen</a>`;
+      : `<p class="unter">Gerade ist nichts zum Wiederholen bereit. Du kannst in den Fächern lesen oder einfach Pause machen. 🙂</p><a class="knopf" href="#/themen">Zu den Fächern</a>`;
     const sicherungKarte = A.bereiteSicherung && !A.sicherungErledigt
       ? `<div class="karte hinweis"><p>💾 ${T.sicherungTipp}</p><div class="reihe"><button data-aktion="sicherung-speichern">Sicherung speichern</button><button class="leise" data-aktion="sicherung-spaeter">Später</button></div></div>` : '';
     return `${banner()}<div class="start-raster"><div>
@@ -127,11 +127,24 @@
         <div><b>${gefJemals}</b><span>gefestigt</span></div><div><b>${A.faelle}</b><span>Fälle geübt</span></div><div><b>${A.lerntage}</b><span>Lerntage</span></div></div></section></div>
       <div><section><h2>Deine Themen</h2>
         ${aktiv.length ? aktiv.map(themaKachel).join('') : '<p class="unter">Noch kein Thema mit Inhalten.</p>'}
-        <a class="link" href="#/themen">Alle Themen ansehen</a>${legende()}</section></div></div>`;
+        <a class="link" href="#/themen">Alle Fächer ansehen</a>${legende()}</section></div></div>`;
   }
 
   const istPt2Thema = (t) => t.pruefung === K.hauptpruefung && !K.nurGrundlagen.includes(t.nr) && !K.medEigene.includes(t.nr);
+  const istMedThema = (t) => !K.nurGrundlagen.includes(t.nr) && (K.medEigene.includes(t.nr) || t.pruefung !== K.hauptpruefung);
+  // 0.2.0 (Wunsch 13.12.): Fortschritt eines ganzen Fachs = alle Inhalte seiner Themen zusammengezählt
+  function summe(liste) {
+    const z = { offen: 0, angeschaut: 0, aufbau: 0, gefestigt: 0, gesamt: 0 };
+    for (const t of liste) if (t.status === 'aktiv') for (const k in z) z[k] += t.zahlen[k];
+    return z;
+  }
+  const fachKopf = (titel, unter, liste, vonAlle = false) => {
+    const z = summe(liste);
+    return `<div class="fachkopf"><h2>${h(titel)}</h2><p class="klein">${h(unter)}</p>${balken(z)}<p class="klein">${z.gesamt ? `<b>${Math.round(100 * z.gefestigt / z.gesamt)} %</b> gefestigt · ${z.gesamt} Lerninhalte · ` : ''}${liste.filter((t) => t.status === 'aktiv').length}${vonAlle ? ` von ${liste.length}` : ''} Themen in der App</p></div>`;
+  };
   function medKachel(b, th) {
+    const haupt = b.haupt && th.find((x) => x.schluessel === b.haupt && x.status === 'aktiv');
+    if (haupt) return themaKachel({ ...haupt, bezeichnung: b.titel }).replace('</a>', b.auch ? `<span class="klein">${h(b.auch)}</span></a>` : '</a>');
     const t = b.thema && th.find((x) => x.schluessel === b.thema);
     if (!t || t.status !== 'aktiv') return `<div class="kachel leise"><span class="titel">${h(b.titel)}</span><span class="vorb">🛠 ${T.inVorbereitung}</span></div>`;
     const wo = K.medEigene.includes(t.nr) ? 'med. PT 2 – Praxis' : `PT-2-Thema ${t.nr}`;
@@ -140,13 +153,16 @@
   function themenAnsicht() {
     const th = themen();
     const pt2 = th.filter(istPt2Thema);
-    const g = PFA.fortschritt.gesamt(pt2, K.hauptpruefung);
-    const eigene = th.filter((t) => K.medEigene.includes(t.nr) || (t.pruefung !== K.hauptpruefung && t.status === 'aktiv'));
-    return `${banner()}<h1>Themen PT 2</h1>
-      <p class="gesamt">Gefestigt: <b>${Math.round(g.anteilGefestigt * 100)} %</b> deiner bisherigen Inhalte · <b>${g.themenMitInhalt} von ${g.themenGesamt}</b> Themen in der App</p>
+    const med = th.filter(istMedThema);
+    const inBereich = new Set(K.medBereiche.map((b) => b.haupt).filter(Boolean));
+    const eigene = med.filter((t) => t.status === 'aktiv' && !inBereich.has(t.schluessel));
+    return `${banner()}<h1>Fächer</h1>
       <p class="klein">${T.fortschrittHinweis}</p>${legende()}
-      <div class="raster">${pt2.map(themaKachel).join('')}</div>
-      <h2>med. PT 2</h2><div class="raster">${eigene.map(themaKachel).join('')}${K.medBereiche.map((b) => medKachel(b, th)).join('')}</div>`;
+      ${fachKopf('Alles zusammen', 'PT 2 und med. PT 2', [...pt2, ...med])}
+      <section class="fach">${fachKopf('PT 2 – Pflegetechnik Teil 2', 'Prüfung 05.02.2027', pt2, true)}
+      <div class="raster">${pt2.map(themaKachel).join('')}</div></section>
+      <section class="fach">${fachKopf('med. PT 2 – Medizinische Pflegetechnik Teil 2', 'Prüfung 12.02.2027 · Themen noch nicht offiziell', med)}
+      <div class="raster">${eigene.map(themaKachel).join('')}${K.medBereiche.map((b) => medKachel(b, th)).join('')}</div></section>`;
   }
 
   function themaAnsicht(schluessel, teil = 'theorie') {
@@ -163,7 +179,7 @@
         <span class="klein">${ids.length ? `${ids.length} Inhalte` : 'noch keine Inhalte'}${luecken ? ` · ${luecken} Lücke${luecken > 1 ? 'n' : ''}` : ''}${offen ? ` · 🟡 ${offen}` : ''}</span>${balken(z)}</a>`;
     }).join('');
     const ohne = t.datensaetze.filter((id) => !A.ix.abschnittVon.has(id));
-    return `${banner()}<a class="zurueck" href="#/${K.nurGrundlagen.includes(t.nr) ? 'grundlagen">‹ Grundlagen' : 'themen">‹ Themen'}</a><h1>${h(t.bezeichnung)}</h1>
+    return `${banner()}<a class="zurueck" href="#/${K.nurGrundlagen.includes(t.nr) ? 'grundlagen">‹ Grundlagen' : 'themen">‹ Fächer'}</a><h1>${h(t.bezeichnung)}</h1>
       ${(K.ohneFortschritt ?? []).includes(t.nr) ? '<p class="klein">🎯 Nur zum Anschauen und Üben – das zählt nicht zu deinem Fortschritt.</p>' : t.status === 'aktiv' ? balken(t.zahlen) + `<p class="klein">${t.zahlen.gefestigt} gefestigt · ${t.zahlen.aufbau} im Aufbau · ${t.zahlen.angeschaut} angeschaut · ${t.zahlen.offen} offen</p>` : `<p class="vorb">🛠 ${T.inVorbereitung}</p>`}
       ${t.abfragbar.length ? `<button class="haupt" data-aktion="thema-lernen" data-thema="${t.schluessel}">Dieses Thema lernen und auffrischen</button>` : ''}
       ${e ? `<div class="umschalter" role="tablist"><a role="tab" aria-selected="${teil === 'theorie'}" href="#/thema/${t.schluessel}/theorie">Theorie</a><a role="tab" aria-selected="${teil === 'praxis'}" href="#/thema/${t.schluessel}/praxis">Praxis</a></div>

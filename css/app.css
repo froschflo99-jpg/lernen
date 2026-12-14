@@ -212,3 +212,8 @@ button.verdeckt { font-size: .85rem; padding: .25rem .7rem; border-style: dashed
 .zwischen-zeile th { text-align: left; font-size: 1rem; background: rgba(184,120,50,.14); }
 .zwischen-zeile span { position: sticky; left: .5rem; }
 .haupt-klein { min-height: 44px; }
+
+/* 0.2.0: Fächer */
+.fach { margin-top: 1.4rem; }
+.fachkopf { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 18px; padding: .8rem 1rem; margin: .8rem 0; }
+.fachkopf h2 { margin: 0 0 .1rem; }

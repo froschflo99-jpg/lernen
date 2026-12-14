@@ -1,4 +1,4 @@
-PFA Lern-App – App-Hülle (Version 0.1.5, 02.12.2026)
+PFA Lern-App – App-Hülle (Version 0.2.0, 14.12.2026: Reiter „Fächer“ mit Fortschritt je Fach)
 ====================================================
 Dieser Ordner wird später öffentlich gehostet. Er enthält KEINE Lerninhalte,
 keine Quellen und keinen Lernstand. Lerninhalte kommen nur über den Import

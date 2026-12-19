@@ -138,17 +138,22 @@
     for (const t of liste) if (t.status === 'aktiv') for (const k in z) z[k] += t.zahlen[k];
     return z;
   }
-  const fachKopf = (titel, unter, liste, vonAlle = false) => {
+  const fachKopf = (titel, unter, liste, vonAlle = false, zaehl = null) => {
     const z = summe(liste);
-    return `<div class="fachkopf"><h2>${h(titel)}</h2><p class="klein">${h(unter)}</p>${balken(z)}<p class="klein">${z.gesamt ? `<b>${Math.round(100 * z.gefestigt / z.gesamt)} %</b> gefestigt · ${z.gesamt} Lerninhalte · ` : ''}${liste.filter((t) => t.status === 'aktiv').length}${vonAlle ? ` von ${liste.length}` : ''} Themen in der App</p></div>`;
+    return `<div class="fachkopf"><h2>${h(titel)}</h2><p class="klein">${h(unter)}</p>${balken(z)}<p class="klein">${z.gesamt ? `<b>${Math.round(100 * z.gefestigt / z.gesamt)} %</b> gefestigt · ${z.gesamt} Lerninhalte · ` : ''}${zaehl ? `${zaehl.aktiv} von ${zaehl.von}` : `${liste.filter((t) => t.status === 'aktiv').length}${vonAlle ? ` von ${liste.length}` : ''}`} Themen in der App</p></div>`;
   };
-  function medKachel(b, th) {
-    const haupt = b.haupt && th.find((x) => x.schluessel === b.haupt && x.status === 'aktiv');
-    if (haupt) return themaKachel({ ...haupt, bezeichnung: b.titel }).replace('</a>', b.auch ? `<span class="klein">${h(b.auch)}</span></a>` : '</a>');
+  // 0.2.2: med. PT 2 wie PT 2 – nummeriert in der Reihenfolge der offiziellen Themenübersicht
+  const medNr = (i) => String(i + 1).padStart(2, '0');
+  const medNrSpan = (i) => `<span class="nr">${medNr(i)}</span>`;
+  function medHaupt(b, th) { return b.haupt && th.find((x) => x.schluessel === b.haupt && x.status === 'aktiv'); }
+  function medImApp(b, th) { const t = b.thema && th.find((x) => x.schluessel === b.thema); return !!(medHaupt(b, th) || (t && t.status === 'aktiv')); }
+  function medKachel(b, th, i) {
+    const haupt = medHaupt(b, th);
+    if (haupt) return themaKachel({ ...haupt, bezeichnung: b.titel, nr: medNr(i) }).replace('</a>', b.auch ? `<span class="klein">${h(b.auch)}</span></a>` : '</a>');
     const t = b.thema && th.find((x) => x.schluessel === b.thema);
-    if (!t || t.status !== 'aktiv') return `<div class="kachel leise"><span class="titel">${h(b.titel)}</span><span class="vorb">🛠 ${T.inVorbereitung}</span></div>`;
+    if (!t || t.status !== 'aktiv') return `<div class="kachel leise">${medNrSpan(i)}<span class="titel">${h(b.titel)}</span><span class="vorb">🛠 ${T.inVorbereitung}</span></div>`;
     const wo = K.medEigene.includes(t.nr) ? 'med. PT 2 – Praxis' : `PT-2-Thema ${t.nr}`;
-    return `<a class="kachel" href="#/thema/${t.schluessel}"><span class="titel">${h(b.titel)}</span><span class="klein">${b.teil ? 'Ein Teil davon steckt' : 'Steckt'} in ${h(wo)}${b.teil ? ' · Rest in Vorbereitung' : ''}</span></a>`;
+    return `<a class="kachel" href="#/thema/${t.schluessel}">${medNrSpan(i)}<span class="titel">${h(b.titel)}</span><span class="klein">${b.teil ? 'Ein Teil davon steckt' : 'Steckt'} in ${h(wo)}${b.teil ? ' · Rest in Vorbereitung' : ''}</span></a>`;
   }
   function themenAnsicht() {
     const th = themen();
@@ -156,13 +161,15 @@
     const med = th.filter(istMedThema);
     const inBereich = new Set(K.medBereiche.map((b) => b.haupt).filter(Boolean));
     const eigene = med.filter((t) => t.status === 'aktiv' && !inBereich.has(t.schluessel));
+    const zaehl = { aktiv: K.medBereiche.filter((b) => medImApp(b, th)).length, von: K.medBereiche.length };
     return `${banner()}<h1>Fächer</h1>
       <p class="klein">${T.fortschrittHinweis}</p>${legende()}
       ${fachKopf('Alles zusammen', 'PT 2 und med. PT 2', [...pt2, ...med])}
       <section class="fach">${fachKopf('PT 2 – Pflegetechnik Teil 2', 'Prüfung 05.02.2027', pt2, true)}
       <div class="raster">${pt2.map(themaKachel).join('')}</div></section>
-      <section class="fach">${fachKopf('med. PT 2 – Medizinische Pflegetechnik Teil 2', 'Prüfung 12.02.2027 · Themen noch nicht offiziell', med)}
-      <div class="raster">${eigene.map(themaKachel).join('')}${K.medBereiche.map((b) => medKachel(b, th)).join('')}</div></section>`;
+      <section class="fach">${fachKopf('med. PT 2 – Medizinische Pflegetechnik Teil 2', 'Prüfung 12.02.2027', med, false, zaehl)}
+      <div class="raster">${K.medBereiche.map((b, i) => medKachel(b, th, i)).join('')}</div>
+      ${eigene.length ? `<p class="klein">Weitere Inhalte (nicht als eigenes Thema in der Übersicht)</p><div class="raster">${eigene.map(themaKachel).join('')}</div>` : ''}</section>`;
   }
 
   function themaAnsicht(schluessel, teil = 'theorie') {

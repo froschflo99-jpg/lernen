@@ -2,7 +2,7 @@
 // ohne dass gespeicherte Lernstände verloren gehen (sie werden bei jeder Anzeige neu berechnet).
 (function (PFA) {
   PFA.KONFIG = {
-    appVersion: '0.2.0',
+    appVersion: '0.2.1',
     // 13.12.2026 (Wünsche der Schülerin, Doc 5): Anzeigenamen überschreiben, ohne das Inhaltspaket neu zu bauen
     themenNamen: { 'PT2-waermekaelte': 'Wärme- und Kälteanwendung' },
     titelErsatz: [['was nur die DGKP darf', 'Was nur eine DGKP darf']],
@@ -11,7 +11,7 @@
     // haupt = eigene med.-PT-2-Einheit (Kachel mit Balken); thema = Inhalte stecken (auch) in einem PT-2-Thema
     // Bereiche laut med.-PT-2-Themenübersicht (Stand Landkarte 12.12.). thema = dort stecken Inhalte schon drin.
     medBereiche: [
-      { titel: 'Der medizinische Notfall', thema: 'PT2-02' },
+      { titel: 'Der medizinische Notfall', haupt: 'medPT2-notfall', thema: 'PT2-02', teil: true }, // 19.12.2026: eigene med.-PT-2-Einheit (Herzinfarkt, Herzinsuffizienz, hypertensive Krise, Notfall-Medikamente); thema = Rückfall für ältere Pakete
       { titel: 'Respirationstrakt', thema: 'PT2-03' },
       { titel: 'ZNS und Sinnesorgane', thema: 'PT2-04', teil: true },
       { titel: 'Bewegungsapparat' },
